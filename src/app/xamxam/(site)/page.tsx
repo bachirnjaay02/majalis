@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import AnimatedSection from "@/components/xamxam/AnimatedSection";
@@ -125,7 +126,20 @@ export default async function XamXamHome() {
   ];
 
   return (
-    <div className="pb-8">
+    <div className="relative isolate pb-8">
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      >
+        <Image
+          src="/cheikh-ahmadou-bamba.avif"
+          alt=""
+          fill
+          sizes="100vw"
+          priority
+          className="object-cover object-[center_26%] opacity-[0.08] dark:opacity-[0.05]"
+        />
+      </div>
       <PushNotificationPrompt />
       <section className="relative mx-auto max-w-6xl px-5 pb-6 pt-10 text-center md:pt-14">
         <p

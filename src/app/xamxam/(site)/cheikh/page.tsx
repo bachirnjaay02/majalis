@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import AnimatedSection from "@/components/xamxam/AnimatedSection";
 
@@ -55,28 +56,41 @@ export default function CheikhPage() {
       <AnimatedSection>
         <div className="kx-panel relative overflow-hidden rounded-3xl p-6 sm:p-8">
           <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[#e8c87a]/10 blur-2xl" />
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#8a6420] dark:text-[#e8c87a]">
-            Le Cheikh
-          </p>
-          <h1 className="mt-2 font-[family-name:var(--font-xamxam-display)] text-3xl font-semibold leading-tight text-[#241d14] dark:text-[#f4ecd8] sm:text-4xl">
-            Cheikh Ahmadou Bamba
-          </h1>
-          <p
-            dir="rtl"
-            className="mt-1 font-[family-name:var(--font-xamxam-arabic)] text-2xl text-[#8a6420] dark:text-[#e8c87a]/90"
-          >
-            الشيخ أحمد بمبا
-          </p>
-          <p className="mt-2 text-xs uppercase tracking-[0.2em] text-[#241d14]/50 dark:text-[#f4ecd8]/45">
-            1853 — 1927 · Khadimou Rassoul · Serigne Touba
-          </p>
-          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#241d14]/75 dark:text-[#f4ecd8]/70">
-            Théologien, juriste et maître soufi, Cheikh Ahmadou Bamba a marqué
-            profondément le Sénégal et l&apos;Afrique de l&apos;Ouest. Son œuvre
-            — des milliers de vers et de traités — et sa cité de Touba
-            demeurent, pour les mourides, une voie de foi, de travail et de
-            service.
-          </p>
+          <div className="relative z-10 grid gap-6 md:grid-cols-[minmax(0,1fr)_12rem] md:items-center">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#8a6420] dark:text-[#e8c87a]">
+                Le Cheikh
+              </p>
+              <h1 className="mt-2 font-[family-name:var(--font-xamxam-display)] text-3xl font-semibold leading-tight text-[#241d14] dark:text-[#f4ecd8] sm:text-4xl">
+                Cheikh Ahmadou Bamba
+              </h1>
+              <p
+                dir="rtl"
+                className="mt-1 font-[family-name:var(--font-xamxam-arabic)] text-2xl text-[#8a6420] dark:text-[#e8c87a]/90"
+              >
+                الشيخ أحمد بمبا
+              </p>
+              <p className="mt-2 text-xs uppercase tracking-[0.2em] text-[#241d14]/50 dark:text-[#f4ecd8]/45">
+                1853 — 1927 · Khadimou Rassoul · Serigne Touba
+              </p>
+              <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#241d14]/75 dark:text-[#f4ecd8]/70">
+                Théologien, juriste et maître soufi, Cheikh Ahmadou Bamba a
+                marqué profondément le Sénégal et l&apos;Afrique de l&apos;Ouest.
+                Son œuvre — des milliers de vers et de traités — et sa cité de
+                Touba demeurent, pour les mourides, une voie de foi, de travail
+                et de service.
+              </p>
+            </div>
+            <div className="relative order-first mx-auto h-64 w-44 overflow-hidden rounded-2xl border border-[#8a6420]/25 shadow-lg dark:border-[#e8c87a]/20 md:order-last md:mx-0 md:h-72 md:w-48">
+              <Image
+                src="/cheikh-ahmadou-bamba.avif"
+                alt="Photographie historique de Cheikh Ahmadou Bamba entouré de disciples"
+                fill
+                sizes="(min-width: 768px) 192px, 176px"
+                className="object-cover object-center"
+              />
+            </div>
+          </div>
         </div>
       </AnimatedSection>
 
