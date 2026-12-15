@@ -48,10 +48,12 @@ sur l'écran d'accueil (iOS 16.4+). Les notifications sont envoyées au moment o
 l'administrateur publie un événement et coche l'option correspondante.
 L'admin peut aussi envoyer un message personnalisé à tous les appareils inscrits
 dans `/xamxam/admin/notifications`. Le rappel quotidien du Wird est choisi par
-appareil (Wird et heure locale); en production, `vercel.json` le déclenche chaque
-minute. Définissez également `CRON_SECRET` dans `.env.local` et dans les variables
-de production pour protéger cette tâche planifiée. Aucun compte n'est requis,
-mais l'autorisation push du navigateur est indispensable.
+appareil (Wird et heure locale); sur le forfait Vercel Hobby, `vercel.json` le
+déclenche une fois par jour à minuit UTC, ce qui peut retarder l'envoi jusqu'à
+24 heures. Une exécution chaque minute requiert un forfait Vercel Pro.
+Définissez également `CRON_SECRET` dans `.env.local` et dans les variables de
+production pour protéger cette tâche planifiée. Aucun compte n'est requis, mais
+l'autorisation push du navigateur est indispensable.
 
 Pour permettre à l'admin de téléverser directement des images d'événement,
 créez un stockage **Vercel Blob public** relié au projet et ajoutez sa variable
