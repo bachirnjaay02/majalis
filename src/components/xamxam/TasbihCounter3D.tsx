@@ -9,22 +9,26 @@ export default function TasbihCounter3D({
   compact = false,
   initialTarget = 33,
   showTargetSelector = true,
+  stopAtTarget = false,
   variant = "light",
 }: {
   compact?: boolean;
   initialTarget?: number;
   showTargetSelector?: boolean;
+  stopAtTarget?: boolean;
   variant?: "light" | "dark";
 }) {
   const [count, setCount] = useState(0);
   const [target, setTarget] = useState<number>(initialTarget);
   const phase = count % BEAD_COUNT;
   const reachedTarget = count > 0 && count % target === 0;
+  const isComplete = stopAtTarget && count >= target;
   const targets = Array.from(new Set([...TARGETS, initialTarget])).sort((a, b) => a - b);
   const isDark = variant === "dark";
 
   function countBead() {
-    setCount((value) => value + 1);
+    if (isComplete) return;
+    setCount((value) => (stopAtTarget ? Math.min(value + 1, target) : value + 1));
     if ("vibrate" in navigator) navigator.vibrate?.(12);
   }
 
@@ -86,9 +90,10 @@ export default function TasbihCounter3D({
                 key={index}
                 type="button"
                 onClick={countBead}
+                disabled={isComplete}
                 aria-label={`Toucher la perle ${index + 1} pour compter une récitation`}
                 aria-pressed={isActiveBead}
-                className="absolute h-[22px] w-[22px] touch-manipulation rounded-full transition-[left,top,transform,box-shadow] duration-300 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7b828c]"
+                className="absolute h-[22px] w-[22px] touch-manipulation rounded-full transition-[left,top,transform,box-shadow] duration-300 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7b828c] disabled:cursor-not-allowed disabled:opacity-50"
                 style={{
                   left: `${x}%`,
                   top: `${y}%`,
@@ -152,7 +157,8 @@ export default function TasbihCounter3D({
           <button
             type="button"
             onClick={countBead}
-            className={`rounded-full px-4 py-1.5 text-xs font-semibold ${isDark ? "bg-gradient-to-r from-[#f3d27a] to-[#c9973a] text-[#241d14] hover:brightness-105" : "bg-gradient-to-r from-[#f3d27a] to-[#c9973a] text-[#241d14] hover:brightness-105"}`}
+            disabled={isComplete}
+            className={`rounded-full px-4 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${isDark ? "bg-gradient-to-r from-[#f3d27a] to-[#c9973a] text-[#241d14] hover:brightness-105" : "bg-gradient-to-r from-[#f3d27a] to-[#c9973a] text-[#241d14] hover:brightness-105"}`}
           >
             + 1
           </button>

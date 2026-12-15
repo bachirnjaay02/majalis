@@ -113,6 +113,7 @@ export default function WirdMahfuzView({
         compact
         initialTarget={repeatTarget}
         showTargetSelector={false}
+        stopAtTarget
         variant="dark"
       />
 
