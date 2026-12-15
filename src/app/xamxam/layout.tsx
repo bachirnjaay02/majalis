@@ -49,11 +49,15 @@ export const viewport: Viewport = {
 export default function XamXamLayout({ children }: { children: ReactNode }) {
   return (
     <div
-      className={`${displayFont.variable} ${arabicFont.variable} relative min-h-screen overflow-x-clip bg-[#faf6ec] font-[family-name:var(--font-xamxam-display)] text-[#241d14] antialiased dark:bg-[#0c0c0a] dark:text-[#f3e9d2]`}
+      className={`${displayFont.variable} ${arabicFont.variable} relative isolate min-h-screen overflow-x-clip bg-[#faf6ec] font-[family-name:var(--font-xamxam-display)] text-[#241d14] antialiased dark:bg-[#0c0c0a] dark:text-[#f3e9d2]`}
     >
       <div aria-hidden className="mj-ambient pointer-events-none fixed inset-0 -z-10" />
+      <div
+        aria-hidden
+        className="mj-cheikh-background pointer-events-none fixed inset-0 z-0"
+      />
       <XamXamServiceWorker />
-      {children}
+      <div className="relative z-10">{children}</div>
     </div>
   );
 }

@@ -86,6 +86,7 @@ export default function CheikhPage() {
                 src="/cheikh-ahmadou-bamba.avif"
                 alt="Photographie historique de Cheikh Ahmadou Bamba entouré de disciples"
                 fill
+                loading="eager"
                 sizes="(min-width: 768px) 192px, 176px"
                 className="object-cover object-center"
               />
