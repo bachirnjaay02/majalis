@@ -8,6 +8,7 @@ import IslamicCalendar from "@/components/xamxam/IslamicCalendar";
 import { demoBooks } from "@/lib/xamxam/demo-data";
 import { withFallback } from "@/lib/xamxam/safe-query";
 import type { KhassaideBook } from "@/lib/xamxam/types";
+import type { IslamicEvent } from "@/lib/xamxam/calendar";
 
 export const metadata: Metadata = {
   title: "Majalis — Bibliothèque de Serigne Touba",
@@ -17,7 +18,7 @@ const features = [
   {
     href: "/xamxam/livres",
     title: "Khassaïdes",
-    subtitle: "Livres",
+    subtitle: "Xassida",
     description:
       "Les écrits de Serigne Touba filtrables en wolof, français et arabe, lisibles en PDF.",
     glyph: "ﷺ",
@@ -46,6 +47,22 @@ const features = [
       "Les invocations transmises par Serigne Touba, classées par langue et par moment.",
     glyph: "✦",
   },
+  {
+    href: "/xamxam/prieres",
+    title: "Prières & Qibla",
+    subtitle: "Au quotidien",
+    description:
+      "Horaires calculés selon votre position et boussole vers la Kaaba.",
+    glyph: "◷",
+  },
+  {
+    href: "/xamxam/coran",
+    title: "Coran",
+    subtitle: "Lecture",
+    description:
+      "Lisez les sourates en arabe avec leur traduction française, verset par verset.",
+    glyph: "۞",
+  },
 ];
 
 const searchTags = [
@@ -58,7 +75,9 @@ const searchTags = [
 ];
 
 export default async function XamXamHome() {
-  const [books, bookCount, playlistCount, videoCount, wirdCount] =
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const [books, bookCount, playlistCount, videoCount, wirdCount, storedEvents] =
     await Promise.all([
       withFallback<KhassaideBook[]>(
         () =>
@@ -72,8 +91,28 @@ export default async function XamXamHome() {
       withFallback(() => prisma.xamXamPlaylist.count(), 0),
       withFallback(() => prisma.xamXamVideo.count(), 0),
       withFallback(() => prisma.xamXamWird.count(), 0),
+      withFallback(
+        () =>
+          prisma.xamXamEvent.findMany({
+            where: { date: { gte: today } },
+            orderBy: { date: "asc" },
+          }),
+        []
+      ),
     ]);
 
+  const adminEvents: IslamicEvent[] = storedEvents.map((event) => ({
+    id: event.id,
+    title: event.title,
+    arabicTitle: event.arabicTitle ?? "",
+    type: event.type,
+    date: event.date.toISOString().slice(0, 10),
+    hijri: event.hijri ?? "",
+    imageUrl: event.imageUrl,
+    location: event.location,
+    description: event.description,
+    provisional: event.provisional,
+  }));
   const carouselBooks = books.length > 0 ? books : demoBooks;
   const featuredBooks = carouselBooks.slice(0, 4);
 
@@ -151,7 +190,7 @@ export default async function XamXamHome() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-10">
-        <IslamicCalendar />
+        <IslamicCalendar adminEvents={adminEvents} />
       </section>
 
       <section className="mx-auto max-w-6xl px-5 pb-12">
@@ -164,7 +203,7 @@ export default async function XamXamHome() {
           </h2>
         </AnimatedSection>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((feature, index) => (
             <AnimatedSection key={feature.href} delay={index * 0.06}>
               <Link

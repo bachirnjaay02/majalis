@@ -3,13 +3,29 @@
 import { useState } from "react";
 import type { XamXamWird } from "@prisma/client";
 import { isRtl, languageBadgeClasses, languageLabels } from "@/lib/xamxam/labels";
+import TasbihCounter3D from "@/components/xamxam/TasbihCounter3D";
 
-export default function WirdCard({ wird }: { wird: XamXamWird }) {
-  const [expanded, setExpanded] = useState(false);
+function getTarget(content: string): number {
+  const counts = Array.from(
+    content.matchAll(/(\d+)\s*[x×]|[x×]\s*(\d+)/gi),
+    (match) => Number(match[1] ?? match[2])
+  );
+  return counts.length ? Math.max(...counts) : 33;
+}
+
+export default function WirdCard({
+  wird,
+  initialExpanded = true,
+}: {
+  wird: XamXamWird;
+  initialExpanded?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(initialExpanded);
   const rtl = isRtl(wird.language);
+  const target = getTarget(wird.content);
 
   return (
-    <div className="rounded-2xl border border-[#f3d27a]/12 bg-[#241d14]/[0.03] dark:bg-white/[0.03] p-5">
+    <div className="rounded-2xl border border-[#f3d27a]/20 bg-[#fffdf8] p-5 dark:border-[#e8c87a]/15 dark:bg-[#1b1710]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-[family-name:var(--font-xamxam-display)] text-lg font-semibold text-[#241d14] dark:text-[#f3e9d2]">
@@ -26,22 +42,39 @@ export default function WirdCard({ wird }: { wird: XamXamWird }) {
         </span>
       </div>
 
-      <p
-        dir={rtl ? "rtl" : "ltr"}
-        lang={rtl ? "ar" : undefined}
-        className={`mt-4 whitespace-pre-line text-sm leading-relaxed text-[#241d14]/80 dark:text-[#f3e9d2]/80 ${
-          rtl ? "font-[family-name:var(--font-xamxam-arabic)] text-lg" : ""
-        } ${expanded ? "" : "line-clamp-4"}`}
+      <div
+        className={`mt-4 ${
+          expanded
+            ? "grid grid-cols-1 items-start gap-5"
+            : ""
+        }`}
       >
-        {wird.content}
-      </p>
+        <p
+          dir={rtl ? "rtl" : "ltr"}
+          lang={rtl ? "ar" : undefined}
+          className={`whitespace-pre-line text-center text-base leading-relaxed text-[#241d14]/80 dark:text-[#f3e9d2]/80 ${
+            rtl ? "font-[family-name:var(--font-xamxam-arabic)] text-2xl leading-[2.1]" : ""
+          } ${expanded ? "" : "line-clamp-4"}`}
+        >
+          {wird.content}
+        </p>
+        {expanded && (
+          <TasbihCounter3D
+            key={wird.id}
+            compact
+            initialTarget={target}
+            variant="light"
+          />
+        )}
+      </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-4">
         <button
           onClick={() => setExpanded((v) => !v)}
-          className="text-xs font-medium text-[#8a6420] dark:text-[#f3d27a] hover:underline"
+          aria-expanded={expanded}
+          className="text-xs font-medium text-[#8a6420] hover:underline dark:text-[#f3d27a]"
         >
-          {expanded ? "Réduire" : "Lire le texte complet"}
+          {expanded ? "Réduire la lecture" : "Lire avec le chapelet"}
         </button>
         {wird.audioUrl && (
           <audio controls src={wird.audioUrl} className="h-8 max-w-full flex-1" />

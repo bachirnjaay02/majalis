@@ -1,5 +1,6 @@
 import type { XamXamBook } from "@prisma/client";
 import { languageLabels } from "@/lib/xamxam/labels";
+import { normalizeBookVerses } from "@/lib/xamxam/types";
 import { inputClass, labelClass } from "./formStyles";
 
 /**
@@ -192,6 +193,31 @@ export default function BookFields({ book }: { book?: XamXamBook }) {
         />
         <p className="mt-1 text-[11px] text-[#241d14]/45 dark:text-[#f3e9d2]/45">
           Laissez vide pour utiliser le PDF principal comme unique fichier.
+        </p>
+      </div>
+      <div className="sm:col-span-2">
+        <label className={labelClass} htmlFor="verses">
+          Versets — un par ligne : « arabe | translittération | traduction »
+        </label>
+        <textarea
+          id="verses"
+          name="verses"
+          dir="auto"
+          rows={8}
+          defaultValue={
+            book
+              ? normalizeBookVerses(book.verses)
+                  .map((verse) =>
+                    [verse.arabic, verse.transliteration, verse.translation].join(" | ")
+                  )
+                  .join("\n")
+              : ""
+          }
+          placeholder={"بِسْمِ اللَّهِ | Bismi llāhi | Au nom de Dieu"}
+          className={`${inputClass} font-mono text-xs`}
+        />
+        <p className="mt-1 text-[11px] text-[#241d14]/45 dark:text-[#f3e9d2]/45">
+          Laissez vide pour lire le PDF. Les versets saisis seront affichés dans le lecteur.
         </p>
       </div>
       <label className="flex items-center gap-2 text-sm text-[#241d14]/70 dark:text-[#f3e9d2]/70">

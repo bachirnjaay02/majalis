@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/wird-reminders",
+      "schedule": "* * * * *"
+    }
+  ]
+}

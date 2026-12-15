@@ -7,6 +7,7 @@ import AnimatedSection from "@/components/xamxam/AnimatedSection";
 import { demoBooks } from "@/lib/xamxam/demo-data";
 import { withFallback } from "@/lib/xamxam/safe-query";
 import type { KhassaideBook } from "@/lib/xamxam/types";
+import { loadLeerXassidas } from "@/lib/leer/xassidas";
 
 export const metadata: Metadata = {
   title: "Majalis — Les livres",
@@ -22,6 +23,30 @@ function filterDemoBooks({ lang, q, categorie }: BookFilters): KhassaideBook[] {
     if (lang && validLanguages.has(lang) && book.language !== (lang as XamXamLanguage)) {
       return false;
     }
+    if (categorie && book.category !== categorie) return false;
+    if (query) {
+      const haystack = [
+        book.title,
+        book.arabicTitle,
+        book.author,
+        book.category,
+        book.description,
+        book.type,
+        ...book.tags,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+    return true;
+  });
+}
+
+function filterBooks(books: KhassaideBook[], { lang, q, categorie }: BookFilters) {
+  const query = q?.trim().toLowerCase();
+  return books.filter((book) => {
+    if (lang && validLanguages.has(lang) && book.language !== lang) return false;
     if (categorie && book.category !== categorie) return false;
     if (query) {
       const haystack = [
@@ -74,7 +99,7 @@ export default async function LivresPage({
       : {}),
   };
 
-  const [books, categories] = await Promise.all([
+  const [books, categories, leerBooks] = await Promise.all([
     withFallback<KhassaideBook[]>(
       () =>
         prisma.xamXamBook.findMany({
@@ -96,7 +121,19 @@ export default async function LivresPage({
           ),
       demoCategories()
     ),
+    loadLeerXassidas(),
   ]);
+
+  const filteredLeerBooks = filterBooks(leerBooks, { lang, q, categorie });
+  const allBooks = [...books, ...filteredLeerBooks];
+  const allCategories = Array.from(
+    new Set([
+      ...categories,
+      ...leerBooks
+        .map((book) => book.category)
+        .filter((category): category is string => Boolean(category)),
+    ])
+  );
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-12">
@@ -115,23 +152,43 @@ export default async function LivresPage({
       </AnimatedSection>
 
       <div className="mt-8">
-        <LibraryFilters categories={categories} />
+        <LibraryFilters categories={allCategories} />
       </div>
 
-      {books.length === 0 ? (
+      {books.length === 0 && filteredLeerBooks.length === 0 ? (
         <div className="kx-panel mt-12 rounded-3xl p-8 text-center">
           <p className="text-sm text-[#241d14]/60 dark:text-[#f4ecd8]/60">
             Aucun livre ne correspond à votre recherche pour le moment.
           </p>
         </div>
-      ) : (
+      ) : books.length > 0 ? (
         <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
           {books.map((book, i) => (
             <AnimatedSection key={book.id} delay={Math.min(i * 0.04, 0.3)}>
-              <BookCard book={book} related={books} />
+              <BookCard book={book} related={allBooks} />
             </AnimatedSection>
           ))}
         </div>
+      ) : null}
+
+      {filteredLeerBooks.length > 0 && (
+        <section className={books.length > 0 ? "mt-12" : "mt-8"}>
+          <AnimatedSection>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#8a6420] dark:text-[#e8c87a]">
+              Bibliothèque LEER
+            </p>
+            <h2 className="mt-2 font-[family-name:var(--font-xamxam-display)] text-2xl font-semibold text-[#241d14] dark:text-[#f4ecd8]">
+              Xassidas
+            </h2>
+          </AnimatedSection>
+          <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
+            {filteredLeerBooks.map((book, i) => (
+              <AnimatedSection key={book.id} delay={Math.min(i * 0.04, 0.3)}>
+                <BookCard book={book} related={allBooks} />
+              </AnimatedSection>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

@@ -125,14 +125,12 @@ export default function KhassaideSheet({
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <a
-            href={book.pdfUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href={`/xamxam/lecteur/${encodeURIComponent(book.id)}`}
             className="rounded-full bg-gradient-to-r from-[#f3dd9f] via-[#e8c87a] to-[#c9a24a] px-4 py-2.5 text-center text-sm font-semibold text-[#241d14] transition-transform hover:scale-[1.02]"
           >
             Lire
-          </a>
+          </Link>
           <button
             type="button"
             onClick={() => toggleFavorite(book)}

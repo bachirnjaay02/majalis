@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import type { XamXamLanguage } from "@prisma/client";
-import WirdCard from "@/components/xamxam/WirdCard";
 import WirdFilters from "@/components/xamxam/WirdFilters";
 import AnimatedSection from "@/components/xamxam/AnimatedSection";
+import WirdReminderSettings from "@/components/xamxam/WirdReminderSettings";
+import WirdReader from "@/components/xamxam/WirdReader";
 
 export const metadata: Metadata = {
   title: "Majalis — Wirds",
@@ -19,7 +20,7 @@ export default async function WirdsPage({
 }) {
   const { lang, moment } = await searchParams;
 
-  const [wirds, moments] = await Promise.all([
+  const [wirds, moments, reminderWirds] = await Promise.all([
     prisma.xamXamWird.findMany({
       where: {
         ...(lang && validLanguages.has(lang)
@@ -36,38 +37,46 @@ export default async function WirdsPage({
         where: { moment: { not: null } },
       })
       .then((rows) => rows.map((r) => r.moment).filter((m): m is string => !!m)),
+    prisma.xamXamWird.findMany({
+      select: { id: true, title: true },
+      orderBy: { title: "asc" },
+    }),
   ]);
 
   return (
-    <div className="mx-auto max-w-4xl px-5 py-14">
+    <div className="mx-auto max-w-2xl px-4 py-8 sm:px-5 sm:py-12">
       <AnimatedSection>
-        <p className="text-xs font-medium uppercase tracking-[0.25em] text-[#8a6420] dark:text-[#f3d27a]">
-          Wirds
-        </p>
-        <h1 className="mt-3 font-[family-name:var(--font-xamxam-display)] text-3xl font-semibold text-[#241d14] dark:text-[#f3e9d2] md:text-4xl">
-          Litanies et invocations
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm text-[#241d14]/60 dark:text-[#f3e9d2]/60 md:text-base">
-          Les wirds transmis par Serigne Touba, à réciter selon les moments
-          indiqués.
-        </p>
+        <div className="rounded-3xl bg-[#241d14] px-5 py-6 text-[#f3e9d2] shadow-[0_20px_60px_-32px_rgba(60,45,20,0.55)] sm:px-7">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#f3d27a]">
+            Wird · Dhikr quotidien
+          </p>
+          <h1 className="mt-2 font-[family-name:var(--font-xamxam-display)] text-3xl font-semibold md:text-4xl">
+            Réciter et compter
+          </h1>
+          <p className="mt-2 max-w-lg text-sm text-[#f3e9d2]/75">
+            Choisissez un Wird, lisez son texte et avancez les perles du chapelet
+            à chaque récitation.
+          </p>
+        </div>
       </AnimatedSection>
+
+      <WirdReminderSettings wirds={reminderWirds} />
 
       <AnimatedSection delay={0.05}>
         <Link
           href="/xamxam/wirds/mahfuz"
-          className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#f3d27a]/25 bg-gradient-to-r from-[#f3d27a]/15 to-[#c9973a]/10 px-5 py-4 transition-colors hover:border-[#f3d27a]/50"
+          className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#f3d27a]/25 bg-[#241d14] px-5 py-4 transition-colors hover:border-[#f3d27a]/55"
         >
           <span>
-            <span className="font-[family-name:var(--font-xamxam-display)] text-lg font-semibold text-[#241d14] dark:text-[#f3e9d2]">
-              Wird Mahfuz — الورد المحفوظ
+            <span className="font-[family-name:var(--font-xamxam-display)] text-lg font-semibold text-[#f3e9d2]">
+              Wird Maaxuuz — الورد المأخوذ
             </span>
-            <span className="mt-0.5 block text-sm text-[#241d14]/60 dark:text-[#f3e9d2]/60">
-              Les trois versions complètes (Al Xafiif, Al Kaamil, Al Xaatam), en arabe avec translittération.
+            <span className="mt-0.5 block text-sm text-[#f3e9d2]/70">
+              Lecture phrase par phrase avec translittération et chapelet.
             </span>
           </span>
           <span className="shrink-0 rounded-full bg-gradient-to-r from-[#f3d27a] to-[#c9973a] px-4 py-2 text-sm font-semibold text-[#241d14]">
-            Découvrir →
+            Ouvrir →
           </span>
         </Link>
       </AnimatedSection>
@@ -81,12 +90,8 @@ export default async function WirdsPage({
           Aucun wird ne correspond à votre recherche pour le moment.
         </p>
       ) : (
-        <div className="mt-8 flex flex-col gap-4">
-          {wirds.map((wird, i) => (
-            <AnimatedSection key={wird.id} delay={Math.min(i * 0.05, 0.3)}>
-              <WirdCard wird={wird} />
-            </AnimatedSection>
-          ))}
+        <div className="mt-6">
+          <WirdReader wirds={wirds} />
         </div>
       )}
     </div>

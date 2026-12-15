@@ -24,13 +24,16 @@ export default function PlaylistPlayer({ tracks }: { tracks: Track[] }) {
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
 
   const track = tracks[index];
 
   useEffect(() => {
     if (playing) {
-      audioRef.current?.play().catch(() => setPlaying(false));
+      audioRef.current?.play().catch(() => {
+        setPlaying(false);
+        setError("Cette source ne peut pas être lue. Vérifiez le lien audio.");
+      });
     }
   }, [index, playing]);
 
@@ -40,7 +43,7 @@ export default function PlaylistPlayer({ tracks }: { tracks: Track[] }) {
     setIndex(i);
     setProgress(0);
     setDuration(0);
-    setError(false);
+    setError("");
     setPlaying(autoplay);
   }
 
@@ -50,12 +53,12 @@ export default function PlaylistPlayer({ tracks }: { tracks: Track[] }) {
       audioRef.current.pause();
       setPlaying(false);
     } else {
-      setError(false);
+      setError("");
       audioRef.current.play().then(
         () => setPlaying(true),
         () => {
           setPlaying(false);
-          setError(true);
+          setError("Cette source ne peut pas être lue. Vérifiez le lien audio.");
         }
       );
     }
@@ -81,9 +84,14 @@ export default function PlaylistPlayer({ tracks }: { tracks: Track[] }) {
         onTimeUpdate={(e) => setProgress(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         onEnded={next}
-        onError={() => {
+        onError={(e) => {
           setPlaying(false);
-          setError(true);
+          const code = e.currentTarget.error?.code;
+          setError(
+            code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
+              ? "Ce lien ne fournit pas un fichier audio lisible. Utilisez un lien HTTPS direct et public."
+              : "Le fichier audio est inaccessible. Vérifiez le lien ou remplacez-le."
+          );
         }}
         autoPlay={playing}
       />
@@ -98,7 +106,7 @@ export default function PlaylistPlayer({ tracks }: { tracks: Track[] }) {
           )}
           {error && (
             <p className="mt-1 text-xs text-red-600 dark:text-red-400">
-              Impossible de lire cette piste — vérifiez le lien audio.
+              {error}
             </p>
           )}
         </div>

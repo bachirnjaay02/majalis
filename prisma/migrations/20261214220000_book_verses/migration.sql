@@ -1,0 +1,2 @@
+ALTER TABLE "XamXamBook"
+ADD COLUMN "verses" JSONB NOT NULL DEFAULT '[]';

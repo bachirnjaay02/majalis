@@ -9,6 +9,10 @@ import { prisma } from "@/lib/prisma";
 import { requireXamXamAdmin } from "@/lib/xamxam/auth";
 import { normalizeDriveUrl } from "@/lib/xamxam/labels";
 import {
+  PushConfigurationError,
+  sendPushNotification,
+} from "@/lib/xamxam/push";
+import {
   XAMXAM_SESSION_COOKIE,
   XAMXAM_SESSION_MAX_AGE,
   createSessionToken,
@@ -16,6 +20,7 @@ import {
 
 function revalidatePublic() {
   revalidatePath("/xamxam");
+  revalidatePath("/xamxam/agenda");
   revalidatePath("/xamxam/livres");
   revalidatePath("/xamxam/playlists");
   revalidatePath("/xamxam/videos");
@@ -112,6 +117,30 @@ const optionalCount = z.preprocess(
   z.coerce.number().int().positive().optional()
 );
 
+const bookVersesSchema = z.string().transform((value, context) => {
+  const lines = value.split("\n").map((line) => line.trim()).filter(Boolean);
+  const verses: { arabic: string; transliteration: string; translation: string }[] = [];
+
+  for (const [index, line] of lines.entries()) {
+    const parts = line.split("|").map((part) => part.trim());
+    if (parts.length > 3 || !parts[0]) {
+      context.addIssue({
+        code: "custom",
+        message: `Verset ${index + 1} invalide : utilisez « arabe | translittération | traduction ».`,
+      });
+      return z.NEVER;
+    }
+
+    verses.push({
+      arabic: parts[0],
+      transliteration: parts[1] ?? "",
+      translation: parts[2] ?? "",
+    });
+  }
+
+  return verses;
+});
+
 /** « Nom|https://… » sur chaque ligne ; le nom est déduit de l'URL si absent. */
 function parseBookFiles(value: FormDataEntryValue | null): string[] {
   return String(value ?? "")
@@ -167,6 +196,13 @@ const bookSchema = z.object({
   annee: optionalText,
   tags: z.array(z.string()),
   files: z.array(z.string()),
+  verses: z.array(
+    z.object({
+      arabic: z.string().min(1),
+      transliteration: z.string(),
+      translation: z.string(),
+    })
+  ),
   coverUrl: z.union([z.string().url().transform(normalizeDriveUrl), z.literal("")]).optional(),
   pdfUrl: z.string().url("Lien PDF invalide").transform(normalizeDriveUrl),
 });
@@ -185,6 +221,7 @@ function readBookForm(formData: FormData) {
     annee: formData.get("annee") || undefined,
     tags: parseTags(formData.get("tags")),
     files: parseBookFiles(formData.get("files")),
+    verses: bookVersesSchema.parse(String(formData.get("verses") ?? "")),
     coverUrl: formData.get("coverUrl") || "",
     pdfUrl: formData.get("pdfUrl"),
   });
@@ -281,7 +318,11 @@ export async function deletePlaylist(id: string) {
 const trackSchema = z.object({
   title: z.string().min(1, "Le titre est requis"),
   reciter: z.string().optional(),
-  audioUrl: z.string().url("Lien audio invalide").transform(normalizeDriveUrl),
+  audioUrl: z
+    .string()
+    .url("Lien audio invalide")
+    .refine((value) => new URL(value).protocol === "https:", "Le lien audio doit être en HTTPS.")
+    .transform(normalizeDriveUrl),
   duration: z.string().optional(),
   order: z.coerce.number().int().default(0),
 });
@@ -296,6 +337,23 @@ export async function addTrack(playlistId: string, formData: FormData) {
     order: formData.get("order") || 0,
   });
   await prisma.xamXamTrack.create({ data: { ...parsed, playlistId } });
+  revalidatePath(`/xamxam/admin/playlists/${playlistId}`);
+  revalidatePath(`/xamxam/playlists/${playlistId}`);
+}
+
+export async function updateTrackAudioUrl(
+  playlistId: string,
+  trackId: string,
+  formData: FormData
+) {
+  await requireXamXamAdmin();
+  const parsed = z.object({ audioUrl: trackSchema.shape.audioUrl }).parse({
+    audioUrl: formData.get("audioUrl"),
+  });
+  await prisma.xamXamTrack.update({
+    where: { id: trackId, playlistId },
+    data: { audioUrl: parsed.audioUrl },
+  });
   revalidatePath(`/xamxam/admin/playlists/${playlistId}`);
   revalidatePath(`/xamxam/playlists/${playlistId}`);
 }
@@ -411,4 +469,257 @@ export async function deleteWird(id: string) {
   revalidatePath("/xamxam/admin/wirds");
   revalidatePublic();
   redirect("/xamxam/admin/wirds");
+}
+
+// ---------------------------------------------------------------------------
+// Agenda & notifications
+// ---------------------------------------------------------------------------
+
+const eventSchema = z.object({
+  title: z.string().trim().min(1, "Le titre est requis.").max(160),
+  arabicTitle: z
+    .string()
+    .trim()
+    .max(160)
+    .optional()
+    .transform((value) => value || null),
+  type: z.enum(["magal", "ramadan", "evenement"]),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "La date est invalide.")
+    .refine((value) => {
+      const date = new Date(`${value}T00:00:00.000Z`);
+      return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    }, "La date est invalide."),
+  hijri: z
+    .string()
+    .trim()
+    .max(80)
+    .optional()
+    .transform((value) => value || null),
+  imageUrl: z
+    .union([
+      z
+        .string()
+        .url()
+        .max(2048)
+        .refine((value) => /^https?:\/\//i.test(value), "L’image doit utiliser une URL HTTP ou HTTPS."),
+      z.literal(""),
+    ])
+    .optional()
+    .transform((value) => value || null),
+  removeImage: z.boolean(),
+  location: z.string().trim().min(1, "Le lieu est requis.").max(160),
+  description: z.string().trim().min(1, "La description est requise.").max(2000),
+  provisional: z.boolean(),
+  sendNotification: z.boolean(),
+});
+
+type EventActionState = {
+  status: "idle" | "success" | "warning" | "error";
+  message: string;
+};
+
+function parseEventForm(formData: FormData) {
+  return eventSchema.safeParse({
+    title: formData.get("title"),
+    arabicTitle: formData.get("arabicTitle") || undefined,
+    type: formData.get("type"),
+    date: formData.get("date"),
+    hijri: formData.get("hijri") || undefined,
+    imageUrl: formData.get("imageUrl") || undefined,
+    removeImage: formData.get("removeImage") === "on",
+    location: formData.get("location"),
+    description: formData.get("description"),
+    provisional: formData.get("provisional") === "on",
+    sendNotification: formData.get("sendNotification") === "on",
+  });
+}
+
+export async function createXamXamEvent(
+  _previousState: EventActionState,
+  formData: FormData
+): Promise<EventActionState> {
+  await requireXamXamAdmin();
+  const parsed = parseEventForm(formData);
+
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "Vérifie les champs du formulaire.",
+    };
+  }
+
+  const event = await prisma.xamXamEvent.create({
+    data: {
+      title: parsed.data.title,
+      arabicTitle: parsed.data.arabicTitle,
+      type: parsed.data.type,
+      date: new Date(`${parsed.data.date}T00:00:00.000Z`),
+      hijri: parsed.data.hijri,
+      imageUrl: parsed.data.removeImage ? null : parsed.data.imageUrl,
+      location: parsed.data.location,
+      description: parsed.data.description,
+      provisional: parsed.data.provisional,
+    },
+  });
+  revalidatePath("/xamxam/admin/events");
+  revalidatePath("/xamxam/agenda");
+  revalidatePath("/xamxam");
+
+  if (!parsed.data.sendNotification) {
+    return { status: "success", message: "Événement ajouté à l’agenda." };
+  }
+
+  let delivery;
+  try {
+    delivery = await sendPushNotification({
+      title: event.title,
+      body: `${event.date.toISOString().slice(0, 10)} · ${event.location} — ${event.description.slice(0, 160)}`,
+      url: "/xamxam/agenda",
+    });
+  } catch (error) {
+    if (error instanceof PushConfigurationError) {
+      return {
+        status: "warning",
+        message: `Événement enregistré, mais notification non envoyée : ${error.message}`,
+      };
+    }
+    throw error;
+  }
+
+  if (delivery.total === 0) {
+    return {
+      status: "warning",
+      message: "Événement enregistré, mais aucun appareil n’est abonné aux notifications.",
+    };
+  }
+
+  if (delivery.failed > 0 || delivery.expired > 0) {
+    return {
+      status: "warning",
+      message: `Événement enregistré. ${delivery.sent} notification(s) envoyée(s), ${delivery.failed} échec(s), ${delivery.expired} abonnement(s) expiré(s).`,
+    };
+  }
+
+  return {
+    status: "success",
+    message: `Événement ajouté et notification envoyée à ${delivery.sent} appareil(s).`,
+  };
+}
+
+export async function updateXamXamEvent(
+  id: string,
+  _previousState: EventActionState,
+  formData: FormData
+): Promise<EventActionState> {
+  await requireXamXamAdmin();
+  const parsed = parseEventForm(formData);
+
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "Vérifie les champs du formulaire.",
+    };
+  }
+
+  await prisma.xamXamEvent.update({
+    where: { id },
+    data: {
+      title: parsed.data.title,
+      arabicTitle: parsed.data.arabicTitle,
+      type: parsed.data.type,
+      date: new Date(`${parsed.data.date}T00:00:00.000Z`),
+      hijri: parsed.data.hijri,
+      imageUrl: parsed.data.removeImage ? null : parsed.data.imageUrl,
+      location: parsed.data.location,
+      description: parsed.data.description,
+      provisional: parsed.data.provisional,
+    },
+  });
+  revalidatePath("/xamxam/admin/events");
+  revalidatePath(`/xamxam/admin/events/${id}`);
+  revalidatePath("/xamxam/agenda");
+  revalidatePath("/xamxam");
+
+  return { status: "success", message: "Événement mis à jour." };
+}
+
+export async function deleteXamXamEvent(id: string) {
+  await requireXamXamAdmin();
+  await prisma.xamXamEvent.delete({ where: { id } });
+  revalidatePath("/xamxam/admin/events");
+  revalidatePublic();
+}
+
+// ---------------------------------------------------------------------------
+// Notifications personnalisées
+// ---------------------------------------------------------------------------
+
+const customNotificationSchema = z.object({
+  title: z.string().trim().min(1, "Le titre est requis.").max(120),
+  body: z.string().trim().min(1, "Le message est requis.").max(240),
+  url: z.enum([
+    "/xamxam",
+    "/xamxam/agenda",
+    "/xamxam/wirds",
+    "/xamxam/playlists",
+  ]),
+  confirmSend: z.boolean().refine((value) => value, "Confirme l’envoi avant de continuer."),
+});
+
+type CustomNotificationState = {
+  status: "idle" | "success" | "warning" | "error";
+  message: string;
+};
+
+export async function sendCustomNotification(
+  _previousState: CustomNotificationState,
+  formData: FormData
+): Promise<CustomNotificationState> {
+  await requireXamXamAdmin();
+  const parsed = customNotificationSchema.safeParse({
+    title: formData.get("title"),
+    body: formData.get("body"),
+    url: formData.get("url"),
+    confirmSend: formData.get("confirmSend") === "on",
+  });
+
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "Vérifie le formulaire.",
+    };
+  }
+
+  let delivery;
+  try {
+    delivery = await sendPushNotification({
+      title: parsed.data.title,
+      body: parsed.data.body,
+      url: parsed.data.url,
+    });
+  } catch (error) {
+    if (error instanceof PushConfigurationError) {
+      return { status: "warning", message: error.message };
+    }
+    throw error;
+  }
+
+  if (delivery.total === 0) {
+    return {
+      status: "warning",
+      message: "Aucun appareil n’a activé les notifications push.",
+    };
+  }
+  if (delivery.failed > 0 || delivery.expired > 0) {
+    return {
+      status: "warning",
+      message: `${delivery.sent} notification(s) envoyée(s), ${delivery.failed} échec(s), ${delivery.expired} abonnement(s) expiré(s).`,
+    };
+  }
+  return {
+    status: "success",
+    message: `Notification envoyée à ${delivery.sent} appareil(s).`,
+  };
 }

@@ -9,7 +9,9 @@ import ThemeToggle from "@/components/xamxam/ThemeToggle";
 
 const links = [
   { href: "/xamxam", label: "Accueil" },
-  { href: "/xamxam/livres", label: "Livres" },
+  { href: "/xamxam/livres", label: "Xassida" },
+  { href: "/xamxam/coran", label: "Coran" },
+  { href: "/xamxam/prieres", label: "Prières & Qibla" },
   { href: "/xamxam/cheikh", label: "Cheikh" },
   { href: "/xamxam/agenda", label: "Agenda" },
   { href: "/xamxam/favoris", label: "Favoris" },
@@ -61,7 +63,7 @@ export default function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <ThemeToggle className="hidden lg:flex" />
+          <ThemeToggle />
 
           <button
             type="button"
@@ -109,10 +111,6 @@ export default function SiteHeader() {
                   {link.label}
                 </Link>
               ))}
-              <div className="col-span-2 mt-1 flex items-center justify-between rounded-lg border border-[#8a6420]/15 px-3 py-2 dark:border-[#e8c87a]/10">
-                <span className="text-xs text-[#241d14]/60 dark:text-[#f4ecd8]/50">Apparence</span>
-                <ThemeToggle />
-              </div>
             </div>
           </motion.nav>
         )}

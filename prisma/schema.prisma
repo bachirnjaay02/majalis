@@ -20,6 +20,12 @@ enum XamXamLanguage {
   ARABE
 }
 
+enum XamXamEventType {
+  magal
+  ramadan
+  evenement
+}
+
 model XamXamAdmin {
   id        String   @id @default(cuid())
   name      String
@@ -36,12 +42,13 @@ model XamXamBook {
   language    XamXamLanguage
   category    String?
   description String?
-  type        String?        // Qacida, Traité, Madiih…
-  vers        Int?           // nombre de vers
-  metre       String?        // mètre poétique (arood)
-  annee       String?        // année de composition (hégirienne / grégorienne)
+  type        String? // Qacida, Traité, Madiih…
+  vers        Int? // nombre de vers
+  metre       String? // mètre poétique (arood)
+  annee       String? // année de composition (hégirienne / grégorienne)
   tags        String[]       @default([])
   files       String[]       @default([]) // "Nom du fichier|https://…"
+  verses      Json           @default("[]")
   coverUrl    String?
   pdfUrl      String
   featured    Boolean        @default(false)
@@ -84,13 +91,56 @@ model XamXamVideo {
 }
 
 model XamXamWird {
-  id        String         @id @default(cuid())
+  id        String               @id @default(cuid())
   title     String
   moment    String?
   language  XamXamLanguage
   content   String
   audioUrl  String?
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  reminders XamXamWirdReminder[]
 }
 
+model XamXamEvent {
+  id          String          @id @default(cuid())
+  title       String
+  arabicTitle String?
+  type        XamXamEventType
+  date        DateTime        @db.Date
+  hijri       String?
+  imageUrl    String?
+  location    String
+  description String
+  provisional Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([date])
+}
+
+model XamXamPushSubscription {
+  id           String              @id @default(cuid())
+  endpoint     String              @unique @db.Text
+  p256dh       String              @db.Text
+  auth         String              @db.Text
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  wirdReminder XamXamWirdReminder?
+}
+
+model XamXamWirdReminder {
+  id                String                 @id @default(cuid())
+  subscriptionId    String                 @unique
+  wirdId            String
+  time              String
+  timeZone          String
+  enabled           Boolean                @default(true)
+  lastSentLocalDate String?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  subscription      XamXamPushSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  wird              XamXamWird             @relation(fields: [wirdId], references: [id], onDelete: Cascade)
+
+  @@index([enabled, time])
+}

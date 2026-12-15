@@ -2,16 +2,18 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 
 export default async function XamXamAdminDashboard() {
-  const [books, playlists, tracks, videos, wirds] = await Promise.all([
+  const [books, playlists, tracks, videos, wirds, events] = await Promise.all([
     prisma.xamXamBook.count(),
     prisma.xamXamPlaylist.count(),
     prisma.xamXamTrack.count(),
     prisma.xamXamVideo.count(),
     prisma.xamXamWird.count(),
+    prisma.xamXamEvent.count(),
   ]);
 
   const cards = [
     { label: "Livres", value: books, href: "/xamxam/admin/books" },
+    { label: "Événements", value: events, href: "/xamxam/admin/events" },
     { label: "Playlists", value: playlists, href: "/xamxam/admin/playlists" },
     { label: "Pistes audio", value: tracks, href: "/xamxam/admin/playlists" },
     { label: "Vidéos", value: videos, href: "/xamxam/admin/videos" },
@@ -27,7 +29,7 @@ export default async function XamXamAdminDashboard() {
         Gérez le contenu publié sur Majalis.
       </p>
 
-      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {cards.map((c) => (
           <Link
             key={c.label}

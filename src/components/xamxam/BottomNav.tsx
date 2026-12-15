@@ -21,15 +21,6 @@ function BookIcon() {
   );
 }
 
-function CheikhIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
-      <circle cx="12" cy="8" r="3.6" />
-      <path d="M4.5 21c0-4 3.4-6.8 7.5-6.8s7.5 2.8 7.5 6.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function CalendarIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
@@ -50,10 +41,29 @@ function HeartIcon() {
   );
 }
 
+function QuranIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
+      <path d="M12 3 4 6v12l8 3 8-3V6l-8-3Z" strokeLinejoin="round" />
+      <path d="M12 3v18M8 9h1m6 0h1m-8 4h1m6 0h1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function PrayerIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 const tabs: { href: string; label: string; icon: ReactNode }[] = [
   { href: "/xamxam", label: "Accueil", icon: <HomeIcon /> },
-  { href: "/xamxam/livres", label: "Livres", icon: <BookIcon /> },
-  { href: "/xamxam/cheikh", label: "Cheikh", icon: <CheikhIcon /> },
+  { href: "/xamxam/livres", label: "Xassida", icon: <BookIcon /> },
+  { href: "/xamxam/coran", label: "Coran", icon: <QuranIcon /> },
+  { href: "/xamxam/prieres", label: "Prières", icon: <PrayerIcon /> },
   { href: "/xamxam/agenda", label: "Agenda", icon: <CalendarIcon /> },
   { href: "/xamxam/favoris", label: "Favoris", icon: <HeartIcon /> },
 ];

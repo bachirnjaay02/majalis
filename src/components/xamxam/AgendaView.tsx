@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import EventImage from "@/components/xamxam/EventImage";
 import {
   eventTypeLabels,
   formatEventDate,
@@ -77,12 +78,18 @@ function downloadIcs(event: IslamicEvent) {
   URL.revokeObjectURL(url);
 }
 
-export default function AgendaView() {
+export default function AgendaView({
+  adminEvents = [],
+}: {
+  adminEvents?: IslamicEvent[];
+}) {
   const [filter, setFilter] = useState<Filter>("tous");
   const [selected, setSelected] = useState<IslamicEvent | null>(null);
   const [feedback, setFeedback] = useState("");
 
-  const events = upcomingEvents(new Date());
+  const events = [...upcomingEvents(new Date()), ...adminEvents].sort((a, b) =>
+    a.date.localeCompare(b.date)
+  );
   const visible =
     filter === "tous" ? events : events.filter((event) => event.type === filter);
 
@@ -158,6 +165,11 @@ export default function AgendaView() {
                 {formatEventDateShort(event.date).split(" ")[1]}
               </span>
             </span>
+            <EventImage
+              imageUrl={event.imageUrl}
+              alt={`Image de ${event.title}`}
+              className="h-20 w-16 shrink-0 rounded-xl border border-[#8a6420]/15 bg-white/70 p-1 object-contain dark:border-[#e8c87a]/15 dark:bg-black/20"
+            />
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-center gap-2">
                 <span
@@ -219,6 +231,11 @@ export default function AgendaView() {
             >
               {selected.arabicTitle}
             </p>
+            <EventImage
+              imageUrl={selected.imageUrl}
+              alt={`Image de ${selected.title}`}
+              className="mt-4 max-h-[60vh] w-full rounded-2xl border border-[#8a6420]/15 bg-white/70 p-2 object-contain dark:border-[#e8c87a]/15 dark:bg-black/20"
+            />
             <p className="mt-2 text-sm text-[#8a6420] dark:text-[#e8c87a]/90">
               {formatEventDate(selected.date)}
             </p>

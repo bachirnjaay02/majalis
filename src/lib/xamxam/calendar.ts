@@ -7,6 +7,7 @@ export type IslamicEvent = {
   type: IslamicEventType;
   /** Date grégorienne de début, au format AAAA-MM-JJ. */
   date: string;
+  imageUrl?: string | null;
   /** Libellé hégirien complet, ex. « 18 Safar 1449 ». */
   hijri: string;
   location: string;

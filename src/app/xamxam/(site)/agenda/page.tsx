@@ -1,12 +1,39 @@
 import type { Metadata } from "next";
 import AnimatedSection from "@/components/xamxam/AnimatedSection";
 import AgendaView from "@/components/xamxam/AgendaView";
+import PushNotifications from "@/components/xamxam/PushNotifications";
+import { prisma } from "@/lib/prisma";
+import { withFallback } from "@/lib/xamxam/safe-query";
 
 export const metadata: Metadata = {
   title: "Majalis — Agenda",
 };
 
-export default function AgendaPage() {
+export default async function AgendaPage() {
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const customEvents = await withFallback(
+    () =>
+      prisma.xamXamEvent.findMany({
+        where: { date: { gte: today } },
+        orderBy: { date: "asc" },
+      }),
+    []
+  );
+
+  const events = customEvents.map((event) => ({
+    id: event.id,
+    title: event.title,
+    arabicTitle: event.arabicTitle ?? "",
+    type: event.type,
+    date: event.date.toISOString().slice(0, 10),
+    hijri: event.hijri ?? "",
+    imageUrl: event.imageUrl,
+    location: event.location,
+    description: event.description,
+    provisional: event.provisional,
+  }));
+
   return (
     <div className="mx-auto max-w-5xl px-5 py-12">
       <AnimatedSection>
@@ -23,8 +50,10 @@ export default function AgendaPage() {
         </p>
       </AnimatedSection>
 
+      <PushNotifications />
+
       <div className="mt-8">
-        <AgendaView />
+        <AgendaView adminEvents={events} />
       </div>
     </div>
   );

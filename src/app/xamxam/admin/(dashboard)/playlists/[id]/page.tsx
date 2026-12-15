@@ -5,6 +5,7 @@ import {
   addTrack,
   deletePlaylist,
   deleteTrack,
+  updateTrackAudioUrl,
   updatePlaylist,
 } from "../../../actions";
 import ConfirmDeleteForm from "@/components/xamxam/admin/ConfirmDeleteForm";
@@ -124,6 +125,9 @@ export default async function AdminPlaylistDetailPage({
               placeholder="https://..."
               className={inputClass}
             />
+            <p className="mt-1 text-[11px] text-[#241d14]/45 dark:text-[#f3e9d2]/45">
+              Utilise un lien HTTPS public qui ouvre directement un fichier audio (MP3, OGG ou WAV), pas une page web ou un aperçu Drive.
+            </p>
           </div>
           <div>
             <label className={labelClass} htmlFor="duration">
@@ -178,12 +182,42 @@ export default async function AdminPlaylistDetailPage({
                   {track.duration ? ` · ${track.duration}` : ""}
                 </p>
               </div>
-              <ConfirmDeleteForm
-                action={deleteTrack.bind(null, playlist.id, track.id)}
-                confirmMessage={`Supprimer la piste « ${track.title} » ?`}
-              >
-                <button className={dangerButtonClass}>Supprimer</button>
-              </ConfirmDeleteForm>
+              <div className="flex items-center gap-3">
+                <details className="text-xs">
+                  <summary className="cursor-pointer font-medium text-[#8a6420] dark:text-[#f3d27a]">
+                    Remplacer l’audio
+                  </summary>
+                  <form
+                    action={updateTrackAudioUrl.bind(null, playlist.id, track.id)}
+                    className="mt-2 flex min-w-64 flex-col gap-2 rounded-xl border border-[#f3d27a]/15 bg-[#241d14]/[0.03] p-3 dark:bg-white/[0.03]"
+                  >
+                    <label
+                      className={labelClass}
+                      htmlFor={`audioUrl-${track.id}`}
+                    >
+                      Nouveau lien direct
+                    </label>
+                    <input
+                      id={`audioUrl-${track.id}`}
+                      name="audioUrl"
+                      type="url"
+                      required
+                      defaultValue={track.audioUrl}
+                      className={inputClass}
+                    />
+                    <p className="text-[11px] text-[#241d14]/45 dark:text-[#f3e9d2]/45">
+                      Le lien doit servir un fichier audio public, pas du HTML.
+                    </p>
+                    <button className={primaryButtonClass}>Enregistrer</button>
+                  </form>
+                </details>
+                <ConfirmDeleteForm
+                  action={deleteTrack.bind(null, playlist.id, track.id)}
+                  confirmMessage={`Supprimer la piste « ${track.title} » ?`}
+                >
+                  <button className={dangerButtonClass}>Supprimer</button>
+                </ConfirmDeleteForm>
+              </div>
             </div>
           ))}
         </div>

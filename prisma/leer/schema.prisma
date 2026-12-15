@@ -1,0 +1,51 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../src/generated/leer"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("LEER_DATABASE_URL")
+}
+
+model LeerXassida {
+  id          String           @id @db.VarChar(100)
+  titre       String           @db.VarChar(255)
+  titre_arabe String           @db.VarChar(255)
+  auteur      String           @default("Cheikh Ahmadou Bamba") @db.VarChar(255)
+  description String           @db.Text
+  categorie   String           @default("Druuss") @db.VarChar(100)
+  poeme       String           @db.Text
+  createdAt   DateTime         @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @map("updated_at") @db.Timestamptz(6)
+  versets     LeerVerset[]
+  pdfs        LeerXassidaPDF[]
+
+  @@map("xassidas_xassida")
+}
+
+model LeerVerset {
+  id               String      @id @db.VarChar(100)
+  xassidaId        String      @map("xassida_id") @db.VarChar(100)
+  numero           Int
+  arabe            String      @db.Text
+  translitteration String      @db.Text
+  traduction       String      @db.Text
+  xassida          LeerXassida @relation(fields: [xassidaId], references: [id], onDelete: Cascade)
+
+  @@index([xassidaId])
+  @@map("xassidas_verset")
+}
+
+model LeerXassidaPDF {
+  id        String      @id @db.VarChar(100)
+  xassidaId String      @map("xassida_id") @db.VarChar(100)
+  name      String      @db.VarChar(255)
+  file      String?     @db.VarChar(100)
+  url       String      @db.VarChar(500)
+  createdAt DateTime    @map("created_at") @db.Timestamptz(6)
+  xassida   LeerXassida @relation(fields: [xassidaId], references: [id], onDelete: Cascade)
+
+  @@index([xassidaId])
+  @@map("xassidas_xassidapdf")
+}
