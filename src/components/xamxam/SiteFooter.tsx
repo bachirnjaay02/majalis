@@ -68,9 +68,9 @@ function YouTubeIcon() {
 }
 
 const socialNetworks = [
-  { label: "TikTok", Icon: TikTokIcon },
-  { label: "Instagram", Icon: InstagramIcon },
-  { label: "YouTube", Icon: YouTubeIcon },
+  { label: "TikTok", href: "https://www.tiktok.com/", Icon: TikTokIcon },
+  { label: "Instagram", href: "https://www.instagram.com/", Icon: InstagramIcon },
+  { label: "YouTube", href: "https://www.youtube.com/", Icon: YouTubeIcon },
 ];
 
 const links = [
@@ -170,13 +170,17 @@ export default function SiteFooter() {
               Suivez-nous
             </h2>
             <ul className="mt-3 flex flex-wrap gap-2">
-              {socialNetworks.map(({ label, Icon }) => (
-                <li
-                  key={label}
-                  className="flex items-center gap-2 rounded-full border border-[#8a6420]/20 bg-white/70 px-3 py-2 text-xs font-medium text-[#241d14] dark:border-[#e8c87a]/15 dark:bg-white/[0.03] dark:text-[#f4ecd8]"
-                >
-                  <Icon />
-                  {label}
+              {socialNetworks.map(({ label, href, Icon }) => (
+                <li key={label}>
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 rounded-full border border-[#8a6420]/20 bg-white/70 px-3 py-2 text-xs font-medium text-[#241d14] transition-colors hover:border-[#8a6420]/50 hover:bg-[#8a6420]/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8a6420] dark:border-[#e8c87a]/15 dark:bg-white/[0.03] dark:text-[#f4ecd8] dark:hover:border-[#e8c87a]/40 dark:hover:bg-[#e8c87a]/5 dark:focus-visible:outline-[#e8c87a]"
+                  >
+                    <Icon />
+                    {label}
+                  </a>
                 </li>
               ))}
             </ul>

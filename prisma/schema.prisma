@@ -120,13 +120,14 @@ model XamXamEvent {
 }
 
 model XamXamPushSubscription {
-  id           String              @id @default(cuid())
-  endpoint     String              @unique @db.Text
-  p256dh       String              @db.Text
-  auth         String              @db.Text
-  createdAt    DateTime            @default(now())
-  updatedAt    DateTime            @updatedAt
-  wirdReminder XamXamWirdReminder?
+  id             String                @id @default(cuid())
+  endpoint       String                @unique @db.Text
+  p256dh         String                @db.Text
+  auth           String                @db.Text
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  wirdReminder   XamXamWirdReminder?
+  prayerReminder XamXamPrayerReminder?
 }
 
 model XamXamWirdReminder {
@@ -143,4 +144,30 @@ model XamXamWirdReminder {
   wird              XamXamWird             @relation(fields: [wirdId], references: [id], onDelete: Cascade)
 
   @@index([enabled, time])
+}
+
+model XamXamPrayerReminder {
+  id             String                 @id @default(cuid())
+  subscriptionId String                 @unique
+  timeZone       String
+  enabled        Boolean                @default(true)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  subscription   XamXamPushSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  schedules      XamXamPrayerSchedule[]
+
+  @@index([enabled])
+}
+
+model XamXamPrayerSchedule {
+  id          String               @id @default(cuid())
+  reminderId  String
+  prayerKey   String
+  scheduledAt DateTime
+  sentAt      DateTime?
+  createdAt   DateTime             @default(now())
+  reminder    XamXamPrayerReminder @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+
+  @@unique([reminderId, prayerKey, scheduledAt])
+  @@index([scheduledAt, sentAt])
 }

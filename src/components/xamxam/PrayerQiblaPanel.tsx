@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalculationMethod,
   Coordinates,
@@ -8,22 +8,29 @@ import {
   PrayerTimes,
   Qibla,
 } from "adhan";
+import { ensurePushSubscription } from "@/lib/xamxam/push-client";
+import {
+  isPrayerReminderKey,
+  prayerReminderLabels,
+  type PrayerReminderKey,
+} from "@/lib/xamxam/prayer-reminders";
 
 type Position = { latitude: number; longitude: number };
 type PrayerEntry = { key: string; label: string; time: Date };
+type ScheduledPrayer = { prayerKey: PrayerReminderKey; scheduledAt: string };
+type PrayerReminderResponse = {
+  reminder: { enabled: boolean; scheduledThrough: string | null } | null;
+};
 type CompassEvent = DeviceOrientationEvent & { webkitCompassHeading?: number };
 type OrientationConstructor = typeof DeviceOrientationEvent & {
   requestPermission?: () => Promise<"granted" | "denied">;
 };
 
 const prayerNames: Record<string, string> = {
-  fajr: "Fajr",
+  ...prayerReminderLabels,
   sunrise: "Lever du soleil",
-  dhuhr: "Dhuhr",
-  asr: "Asr",
-  maghrib: "Maghrib",
-  isha: "Isha",
 };
+const PRAYER_SCHEDULE_DAYS = 30;
 
 function getTimes(position: Position, date: Date): PrayerEntry[] {
   const coordinates = new Coordinates(position.latitude, position.longitude);
@@ -41,8 +48,73 @@ function getTimes(position: Position, date: Date): PrayerEntry[] {
   ];
 }
 
+function getUpcomingPrayerSchedule(position: Position, startDate: Date): ScheduledPrayer[] {
+  const firstDay = new Date(
+    startDate.getFullYear(),
+    startDate.getMonth(),
+    startDate.getDate()
+  );
+  const schedule: ScheduledPrayer[] = [];
+
+  for (let dayOffset = 0; dayOffset < PRAYER_SCHEDULE_DAYS; dayOffset += 1) {
+    const date = new Date(firstDay);
+    date.setDate(firstDay.getDate() + dayOffset);
+
+    for (const prayer of getTimes(position, date)) {
+      if (
+        prayer.key === "sunrise" ||
+        prayer.time <= startDate ||
+        !isPrayerReminderKey(prayer.key)
+      ) {
+        continue;
+      }
+
+      schedule.push({
+        prayerKey: prayer.key,
+        scheduledAt: prayer.time.toISOString(),
+      });
+    }
+  }
+
+  return schedule;
+}
+
+function isPrayerReminderResponse(value: unknown): value is PrayerReminderResponse {
+  if (!value || typeof value !== "object" || !("reminder" in value)) return false;
+  const reminder = value.reminder;
+  return (
+    reminder === null ||
+    (typeof reminder === "object" &&
+      reminder !== null &&
+      "enabled" in reminder &&
+      typeof reminder.enabled === "boolean" &&
+      "scheduledThrough" in reminder &&
+      (typeof reminder.scheduledThrough === "string" ||
+        reminder.scheduledThrough === null))
+  );
+}
+
+async function responseError(response: Response): Promise<string> {
+  try {
+    const data: unknown = await response.json();
+    if (data && typeof data === "object" && "error" in data && typeof data.error === "string") {
+      return data.error;
+    }
+  } catch {
+    return "La demande de rappel n’a pas abouti.";
+  }
+  return "La demande de rappel n’a pas abouti.";
+}
+
 function formatTime(date: Date) {
   return date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatScheduleEnd(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "date inconnue"
+    : date.toLocaleDateString("fr-FR", { dateStyle: "medium" });
 }
 
 function getCountdown(milliseconds: number) {
@@ -61,6 +133,15 @@ export default function PrayerQiblaPanel() {
   const [compassEnabled, setCompassEnabled] = useState(false);
   const [heading, setHeading] = useState<number | null>(null);
   const [compassError, setCompassError] = useState("");
+  const [prayerSoundEnabled, setPrayerSoundEnabled] = useState(false);
+  const [prayerSoundMessage, setPrayerSoundMessage] = useState("");
+  const [prayerNotificationsEnabled, setPrayerNotificationsEnabled] = useState(false);
+  const [prayerNotificationsBusy, setPrayerNotificationsBusy] = useState(false);
+  const [prayerNotificationsMessage, setPrayerNotificationsMessage] = useState("");
+  const [prayerScheduleThrough, setPrayerScheduleThrough] = useState<string | null>(null);
+  const prayerAudioRef = useRef<HTMLAudioElement>(null);
+  const previousTimeRef = useRef<number | null>(null);
+  const lastAlertedPrayerRef = useRef<string | null>(null);
 
   useEffect(() => {
     const updateTime = () => setNow(new Date());
@@ -102,6 +183,90 @@ export default function PrayerQiblaPanel() {
     const tomorrowFajr = getTimes(position, tomorrow)[0];
     return { times: todayTimes, nextPrayer: tomorrowFajr };
   }, [position, now]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadPrayerReminder() {
+      if (!position || !("serviceWorker" in navigator)) return;
+
+      const registration = await navigator.serviceWorker.getRegistration("/xamxam/");
+      const subscription = await registration?.pushManager.getSubscription();
+      if (!subscription) {
+        if (active) {
+          setPrayerNotificationsEnabled(false);
+          setPrayerScheduleThrough(null);
+        }
+        return;
+      }
+
+      const response = await fetch("/api/xamxam/push/prayer-reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "status",
+          endpoint: subscription.endpoint,
+        }),
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+
+      const data: unknown = await response.json();
+      if (!isPrayerReminderResponse(data)) {
+        throw new Error("Réponse invalide du service de rappel.");
+      }
+      if (!active) return;
+
+      setPrayerNotificationsEnabled(data.reminder?.enabled ?? false);
+      setPrayerScheduleThrough(data.reminder?.scheduledThrough ?? null);
+    }
+
+    void loadPrayerReminder().catch((error: unknown) => {
+      if (active) {
+        setPrayerNotificationsMessage(
+          error instanceof Error ? error.message : "Impossible de charger le rappel."
+        );
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [position]);
+
+  useEffect(() => {
+    if (!now) return;
+
+    const currentTime = now.getTime();
+    const previousTime = previousTimeRef.current;
+    previousTimeRef.current = currentTime;
+
+    if (!prayerSoundEnabled || !prayerSchedule || previousTime === null) return;
+
+    const prayer = prayerSchedule.times.find(
+      (entry) =>
+        entry.key !== "sunrise" &&
+        entry.time.getTime() > previousTime &&
+        entry.time.getTime() <= currentTime &&
+        currentTime - entry.time.getTime() <= 60_000
+    );
+    if (!prayer) return;
+
+    const alertKey = `${prayer.key}-${prayer.time.toISOString()}`;
+    if (lastAlertedPrayerRef.current === alertKey) return;
+
+    const audio = prayerAudioRef.current;
+    if (!audio) return;
+
+    lastAlertedPrayerRef.current = alertKey;
+    audio.currentTime = 0;
+    void audio.play().catch(() => {
+      lastAlertedPrayerRef.current = null;
+      setPrayerSoundEnabled(false);
+      setPrayerSoundMessage(
+        "Le navigateur a bloqué le son. Réactivez le rappel et vérifiez les réglages audio de l’appareil."
+      );
+    });
+  }, [now, prayerSchedule, prayerSoundEnabled]);
 
   const qiblaBearing = useMemo(() => {
     if (!position) return null;
@@ -157,6 +322,125 @@ export default function PrayerQiblaPanel() {
     }
 
     setCompassEnabled(true);
+  }
+
+  async function togglePrayerSound() {
+    if (prayerSoundEnabled) {
+      setPrayerSoundEnabled(false);
+      setPrayerSoundMessage("Rappel sonore désactivé.");
+      if (prayerAudioRef.current) {
+        prayerAudioRef.current.pause();
+        prayerAudioRef.current.currentTime = 0;
+      }
+      return;
+    }
+
+    const audio = prayerAudioRef.current;
+    if (!audio) {
+      setPrayerSoundMessage("Impossible de préparer le son du rappel.");
+      return;
+    }
+
+    try {
+      audio.currentTime = 0;
+      await audio.play();
+      audio.pause();
+      audio.currentTime = 0;
+      setPrayerSoundEnabled(true);
+      setPrayerSoundMessage(
+        "Rappel sonore activé pour cette session. Gardez cette page ouverte."
+      );
+    } catch {
+      setPrayerSoundMessage(
+        "Le navigateur n’a pas pu activer le son. Réessayez en touchant le bouton."
+      );
+    }
+  }
+
+  async function savePrayerNotifications() {
+    if (!position) return;
+
+    setPrayerNotificationsBusy(true);
+    setPrayerNotificationsMessage("");
+    try {
+      const subscription = await ensurePushSubscription();
+      const schedule = getUpcomingPrayerSchedule(position, new Date());
+      const response = await fetch("/api/xamxam/push/prayer-reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save",
+          endpoint: subscription.endpoint,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          schedule,
+        }),
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+
+      const data: unknown = await response.json();
+      if (!isPrayerReminderResponse(data) || !data.reminder) {
+        throw new Error("Le serveur n’a pas confirmé le rappel.");
+      }
+
+      setPrayerNotificationsEnabled(data.reminder.enabled);
+      setPrayerScheduleThrough(data.reminder.scheduledThrough);
+      setPrayerNotificationsMessage(
+        data.reminder.scheduledThrough
+          ? `Horaires enregistrés jusqu’au ${formatScheduleEnd(data.reminder.scheduledThrough)}.`
+          : "Rappel de prière enregistré."
+      );
+    } catch (error) {
+      setPrayerNotificationsMessage(
+        error instanceof Error
+          ? error.message
+          : "Impossible d’activer les notifications de prière."
+      );
+    } finally {
+      setPrayerNotificationsBusy(false);
+    }
+  }
+
+  async function disablePrayerNotifications() {
+    setPrayerNotificationsBusy(true);
+    setPrayerNotificationsMessage("");
+    try {
+      if (!("serviceWorker" in navigator)) {
+        throw new Error("Les notifications ne sont pas prises en charge ici.");
+      }
+
+      const registration = await navigator.serviceWorker.getRegistration("/xamxam/");
+      const subscription = await registration?.pushManager.getSubscription();
+      if (!subscription) {
+        setPrayerNotificationsEnabled(false);
+        setPrayerScheduleThrough(null);
+        setPrayerNotificationsMessage("Aucun abonnement push actif sur cet appareil.");
+        return;
+      }
+
+      const response = await fetch("/api/xamxam/push/prayer-reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "disable",
+          endpoint: subscription.endpoint,
+        }),
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+
+      setPrayerNotificationsEnabled(false);
+      setPrayerScheduleThrough(null);
+      setPrayerNotificationsMessage(
+        "Notifications de prière désactivées. Les autres notifications restent actives."
+      );
+    } catch (error) {
+      setPrayerNotificationsMessage(
+        error instanceof Error
+          ? error.message
+          : "Impossible de désactiver les notifications de prière."
+      );
+    } finally {
+      setPrayerNotificationsBusy(false);
+    }
   }
 
   const nextPrayer = prayerSchedule?.nextPrayer;
@@ -230,6 +514,106 @@ export default function PrayerQiblaPanel() {
                   </div>
                 );
               })}
+            </div>
+            <div className="mt-5 rounded-2xl border border-[#8a6420]/15 bg-[#8a6420]/5 p-4 dark:border-[#e8c87a]/15 dark:bg-white/[0.03]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#241d14] dark:text-[#f4ecd8]">
+                    Rappel sonore
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[#241d14]/60 dark:text-[#f4ecd8]/55">
+                    Le son se déclenche à Fajr, Dhuhr, Asr, Maghrib et Isha tant
+                    que cette page reste ouverte et active. Le lever du soleil est exclu.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={togglePrayerSound}
+                  aria-pressed={prayerSoundEnabled}
+                  className="shrink-0 rounded-full bg-gradient-to-r from-[#f3d27a] to-[#c9973a] px-4 py-2 text-xs font-semibold text-[#241d14] transition-colors hover:brightness-105"
+                >
+                  {prayerSoundEnabled
+                    ? "Désactiver le son"
+                    : "Activer le rappel sonore"}
+                </button>
+              </div>
+              <audio
+                ref={prayerAudioRef}
+                preload={prayerSoundEnabled ? "auto" : "metadata"}
+                src="/xamxam-prayer-reminder.mp3"
+                aria-hidden="true"
+                tabIndex={-1}
+                className="hidden"
+                onError={() =>
+                  setPrayerSoundMessage("Impossible de charger le fichier audio.")
+                }
+              />
+              <p
+                role="status"
+                aria-live="polite"
+                className="mt-2 text-xs text-[#241d14]/60 dark:text-[#f4ecd8]/55"
+              >
+                {prayerSoundMessage ||
+                  "Activez le rappel une fois; le son démarrera ensuite aux heures de prière."}
+              </p>
+              <p className="mt-2 text-[11px] leading-relaxed text-[#241d14]/45 dark:text-[#f4ecd8]/40">
+                Cette alerte MP3 fonctionne uniquement lorsque la page reste
+                ouverte et active. Aucun rappel de prière en arrière-plan n’est
+                configuré pour le moment; une future notification utilisera le
+                son système du téléphone.
+              </p>
+            </div>
+            <div className="mt-5 rounded-2xl border border-[#8a6420]/15 bg-[#8a6420]/5 p-4 dark:border-[#e8c87a]/15 dark:bg-white/[0.03]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#241d14] dark:text-[#f4ecd8]">
+                    Notification à l’heure de prière
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[#241d14]/60 dark:text-[#f4ecd8]/55">
+                    Prépare les notifications Fajr, Dhuhr, Asr, Maghrib et Isha
+                    pour les 30 prochains jours, même si Majalis est fermé.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void savePrayerNotifications()}
+                    disabled={prayerNotificationsBusy}
+                    className="rounded-full bg-gradient-to-r from-[#f3d27a] to-[#c9973a] px-4 py-2 text-xs font-semibold text-[#241d14] transition-colors hover:brightness-105 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    {prayerNotificationsBusy
+                      ? "Enregistrement…"
+                      : prayerNotificationsEnabled
+                        ? "Actualiser les horaires"
+                        : "Activer les notifications"}
+                  </button>
+                  {prayerNotificationsEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => void disablePrayerNotifications()}
+                      disabled={prayerNotificationsBusy}
+                      className="rounded-full border border-[#8a6420]/25 px-4 py-2 text-xs font-medium text-[#8a6420] disabled:cursor-wait disabled:opacity-60 dark:border-[#e8c87a]/25 dark:text-[#e8c87a]"
+                    >
+                      Désactiver
+                    </button>
+                  )}
+                </div>
+              </div>
+              <p
+                role="status"
+                aria-live="polite"
+                className="mt-2 text-xs text-[#241d14]/60 dark:text-[#f4ecd8]/55"
+              >
+                {prayerNotificationsMessage ||
+                  (prayerNotificationsEnabled && prayerScheduleThrough
+                    ? `Horaires enregistrés jusqu’au ${formatScheduleEnd(prayerScheduleThrough)}.`
+                    : "Seuls les horaires calculés et le fuseau horaire seront transmis; jamais les coordonnées GPS.")}
+              </p>
+              <p className="mt-2 text-[11px] leading-relaxed text-[#241d14]/45 dark:text-[#f4ecd8]/40">
+                L’envoi en arrière-plan commencera après configuration de
+                l’ordonnanceur externe. La notification utilisera le son système
+                du téléphone, pas le MP3.
+              </p>
             </div>
             <p className="mt-4 text-[11px] leading-relaxed text-[#241d14]/45 dark:text-[#f4ecd8]/40">
               Calcul Muslim World League, école juridique Chafiite. Les horaires peuvent différer de ceux de votre mosquée.

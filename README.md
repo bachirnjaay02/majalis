@@ -51,9 +51,23 @@ dans `/xamxam/admin/notifications`. Le rappel quotidien du Wird est choisi par
 appareil (Wird et heure locale); sur le forfait Vercel Hobby, `vercel.json` le
 déclenche une fois par jour à minuit UTC, ce qui peut retarder l'envoi jusqu'à
 24 heures. Une exécution chaque minute requiert un forfait Vercel Pro.
-Définissez également `CRON_SECRET` dans `.env.local` et dans les variables de
-production pour protéger cette tâche planifiée. Aucun compte n'est requis, mais
-l'autorisation push du navigateur est indispensable.
+
+Les notifications de prière se configurent sur `/xamxam/prieres`. Après
+autorisation des notifications, l'appareil envoie les horaires calculés des
+30 prochains jours et le fuseau horaire; les coordonnées GPS ne sont ni
+transmises ni stockées. L'utilisateur doit actualiser le calendrier avant son
+expiration. Pour envoyer ces rappels en arrière-plan, configurez un ordonnanceur
+HTTP externe qui appelle
+`GET https://<votre-domaine>/api/cron/prayer-reminders` chaque minute avec
+l'en-tête `Authorization: Bearer <CRON_SECRET>`. Cet ordonnanceur n'est pas
+configuré par le dépôt; la livraison peut être retardée par l'ordonnanceur et
+le réseau push. La notification utilise le son système du téléphone, pas le
+MP3 personnalisé utilisé lorsque la page Prières est ouverte.
+
+Définissez `CRON_SECRET` dans `.env.local`, les variables de production et
+l'en-tête d'autorisation de l'ordonnanceur externe. Ne partagez pas ce secret et
+ne le commitez pas. Aucun compte n'est requis, mais l'autorisation push du
+navigateur est indispensable.
 
 Pour permettre à l'admin de téléverser directement des images d'événement,
 créez un stockage **Vercel Blob public** relié au projet et ajoutez sa variable
