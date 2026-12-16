@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Prisma, type XamXamLanguage } from "@prisma/client";
 import BookCard from "@/components/xamxam/BookCard";
@@ -138,17 +139,28 @@ export default async function LivresPage({
   return (
     <div className="mx-auto max-w-6xl px-5 py-12">
       <AnimatedSection>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#8a6420] dark:text-[#e8c87a]">
-          Majalis
-        </p>
-        <h1 className="mt-2 font-[family-name:var(--font-xamxam-display)] text-3xl font-semibold text-[#241d14] dark:text-[#f4ecd8] md:text-4xl">
-          Les livres de Serigne Touba
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm text-[#241d14]/65 dark:text-[#f4ecd8]/60 md:text-base">
-          Parcourez et filtrez les écrits de Cheikh Ahmadou Bamba en wolof,
-          français et arabe. Touchez une couverture pour ouvrir la fiche du
-          khassaïde, ses métadonnées et ses fichiers.
-        </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#8a6420] dark:text-[#e8c87a]">
+              Majalis
+            </p>
+            <h1 className="mt-2 font-[family-name:var(--font-xamxam-display)] text-3xl font-semibold text-[#241d14] dark:text-[#f4ecd8] md:text-4xl">
+              Les livres de Serigne Touba
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm text-[#241d14]/65 dark:text-[#f4ecd8]/60 md:text-base">
+              Parcourez et filtrez les écrits de Cheikh Ahmadou Bamba en wolof,
+              français et arabe. Touchez une couverture pour ouvrir la fiche du
+              khassaïde, ses métadonnées et ses fichiers.
+            </p>
+          </div>
+          <Link
+            href="/xamxam/favoris"
+            className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-[#8a6420]/25 bg-[#8a6420]/[0.06] px-4 py-2 text-sm font-medium text-[#8a6420] transition-colors hover:bg-[#8a6420]/[0.12] dark:border-[#e8c87a]/25 dark:bg-[#e8c87a]/[0.06] dark:text-[#e8c87a] dark:hover:bg-[#e8c87a]/[0.12]"
+          >
+            <span aria-hidden="true">♡</span>
+            Mes favoris
+          </Link>
+        </div>
       </AnimatedSection>
 
       <div className="mt-8">

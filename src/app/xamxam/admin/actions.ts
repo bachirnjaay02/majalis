@@ -352,11 +352,9 @@ function audioExtension(file: File) {
   return "mp3";
 }
 
-export async function addTrack(playlistId: string, formData: FormData) {
-  await requireXamXamAdmin();
-
+async function resolveTrackAudioUrl(formData: FormData) {
   const audioFile = formData.get("audioFile");
-  let audioUrl = String(formData.get("audioUrl") ?? "");
+  let audioUrl = String(formData.get("audioUrl") ?? "").trim();
 
   if (audioFile instanceof File && audioFile.size > 0) {
     if (!allowedAudioTypes.has(audioFile.type)) {
@@ -366,21 +364,24 @@ export async function addTrack(playlistId: string, formData: FormData) {
       throw new Error("Le fichier audio ne doit pas dépasser 10 Mo.");
     }
 
-    const blob = await put(
-      `xamxam/audio/track.${audioExtension(audioFile)}`,
-      audioFile,
-      {
-        access: "public",
-        contentType: audioFile.type,
-        addRandomSuffix: true,
-      }
-    );
+    const blob = await put(`xamxam/audio/track.${audioExtension(audioFile)}`, audioFile, {
+      access: "public",
+      contentType: audioFile.type,
+      addRandomSuffix: true,
+    });
     audioUrl = blob.url;
   }
 
   if (!audioUrl) {
-    throw new Error("Ajoutez un fichier audio.");
+    throw new Error("Ajoutez un fichier audio ou un lien audio.");
   }
+
+  return audioUrl;
+}
+
+export async function addTrack(playlistId: string, formData: FormData) {
+  await requireXamXamAdmin();
+  const audioUrl = await resolveTrackAudioUrl(formData);
 
   const parsed = trackSchema.parse({
     title: formData.get("title"),
@@ -402,38 +403,10 @@ export async function updateTrackAudioUrl(
   formData: FormData
 ) {
   await requireXamXamAdmin();
-
-  const audioFile = formData.get("audioFile");
-  let audioUrl = String(formData.get("audioUrl") ?? "");
-
-  if (audioFile instanceof File && audioFile.size > 0) {
-    if (!allowedAudioTypes.has(audioFile.type)) {
-      throw new Error("Le fichier doit être un audio MP3, OGG ou WAV.");
-    }
-    if (audioFile.size > 10 * 1024 * 1024) {
-      throw new Error("Le fichier audio ne doit pas dépasser 10 Mo.");
-    }
-
-    const blob = await put(
-      `xamxam/audio/track.${audioExtension(audioFile)}`,
-      audioFile,
-      {
-        access: "public",
-        contentType: audioFile.type,
-        addRandomSuffix: true,
-      }
-    );
-    audioUrl = blob.url;
-  }
-
-  if (!audioUrl) {
-    throw new Error("Ajoutez un fichier audio.");
-  }
-
+  const audioUrl = await resolveTrackAudioUrl(formData);
   const parsed = z.object({ audioUrl: trackSchema.shape.audioUrl }).parse({
     audioUrl,
   });
-
   await prisma.xamXamTrack.update({
     where: { id: trackId, playlistId },
     data: { audioUrl: parsed.audioUrl || "" },
