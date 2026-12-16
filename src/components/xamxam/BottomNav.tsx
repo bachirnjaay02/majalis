@@ -65,7 +65,7 @@ const tabs: { href: string; label: string; icon: ReactNode }[] = [
   { href: "/xamxam/coran", label: "Coran", icon: <QuranIcon /> },
   { href: "/xamxam/prieres", label: "Prières", icon: <PrayerIcon /> },
   { href: "/xamxam/agenda", label: "Agenda", icon: <CalendarIcon /> },
-  { href: "/xamxam/favoris", label: "Favoris", icon: <HeartIcon /> },
+  { href: "/xamxam/playlists", label: "Playlists", icon: "🎧" },
 ];
 
 export default function BottomNav() {

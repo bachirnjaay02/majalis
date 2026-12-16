@@ -113,20 +113,19 @@ export default async function AdminPlaylistDetailPage({
             </label>
             <input id="reciter" name="reciter" className={inputClass} />
           </div>
-          <div>
-            <label className={labelClass} htmlFor="audioUrl">
-              Lien audio
+          <div className="sm:col-span-2">
+            <label className={labelClass} htmlFor="audioFile">
+              Fichier audio
             </label>
             <input
-              id="audioUrl"
-              name="audioUrl"
-              type="url"
-              required
-              placeholder="https://..."
+              id="audioFile"
+              name="audioFile"
+              type="file"
+              accept="audio/mpeg,audio/ogg,audio/wav, audio/x-wav, audio/mp4"
               className={inputClass}
             />
-            <p className="mt-1 text-[11px] text-[#241d14]/45 dark:text-[#f3e9d2]/45">
-              Utilise un lien HTTPS public qui ouvre directement un fichier audio (MP3, OGG ou WAV), pas une page web ou un aperçu Drive.
+            <p className="text-xs text-[#241d14]/45 dark:text-[#f3e9d2]/45">
+              MP3, OGG, WAV · Sélectionner un fichier depuis votre appareil
             </p>
           </div>
           <div>
@@ -193,20 +192,20 @@ export default async function AdminPlaylistDetailPage({
                   >
                     <label
                       className={labelClass}
-                      htmlFor={`audioUrl-${track.id}`}
+                      htmlFor={`audioFile-${track.id}`}
                     >
-                      Nouveau lien direct
+                      Nouveau fichier audio
                     </label>
                     <input
-                      id={`audioUrl-${track.id}`}
-                      name="audioUrl"
-                      type="url"
+                      id={`audioFile-${track.id}`}
+                      name="audioFile"
+                      type="file"
+                      accept="audio/mpeg,audio/ogg,audio/wav,audio/x-wav,audio/mp4"
                       required
-                      defaultValue={track.audioUrl}
                       className={inputClass}
                     />
                     <p className="text-[11px] text-[#241d14]/45 dark:text-[#f3e9d2]/45">
-                      Le lien doit servir un fichier audio public, pas du HTML.
+                      MP3, OGG ou WAV · 10 Mo max.
                     </p>
                     <button className={primaryButtonClass}>Enregistrer</button>
                   </form>

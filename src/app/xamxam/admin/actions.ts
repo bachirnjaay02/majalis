@@ -8,6 +8,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireXamXamAdmin } from "@/lib/xamxam/auth";
 import { normalizeDriveUrl } from "@/lib/xamxam/labels";
+import { put } from "@vercel/blob";
 import {
   PushConfigurationError,
   sendPushNotification,
@@ -322,21 +323,75 @@ const trackSchema = z.object({
     .string()
     .url("Lien audio invalide")
     .refine((value) => new URL(value).protocol === "https:", "Le lien audio doit être en HTTPS.")
-    .transform(normalizeDriveUrl),
+    .transform(normalizeDriveUrl)
+    .optional()
+    .or(z.literal("")),
   duration: z.string().optional(),
   order: z.coerce.number().int().default(0),
 });
 
+const allowedAudioTypes = new Set([
+  "audio/mpeg",
+  "audio/ogg",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/mp4",
+]);
+
+function audioExtension(file: File) {
+  const fromType: Record<string, string> = {
+    "audio/mpeg": "mp3",
+    "audio/ogg": "ogg",
+    "audio/wav": "wav",
+    "audio/x-wav": "wav",
+    "audio/mp4": "m4a",
+  };
+  if (fromType[file.type]) return fromType[file.type];
+  const nameExt = file.name.split(".").pop()?.toLowerCase();
+  if (nameExt && ["mp3", "ogg", "wav", "m4a"].includes(nameExt)) return nameExt;
+  return "mp3";
+}
+
 export async function addTrack(playlistId: string, formData: FormData) {
   await requireXamXamAdmin();
+
+  const audioFile = formData.get("audioFile");
+  let audioUrl = String(formData.get("audioUrl") ?? "");
+
+  if (audioFile instanceof File && audioFile.size > 0) {
+    if (!allowedAudioTypes.has(audioFile.type)) {
+      throw new Error("Le fichier doit être un audio MP3, OGG ou WAV.");
+    }
+    if (audioFile.size > 10 * 1024 * 1024) {
+      throw new Error("Le fichier audio ne doit pas dépasser 10 Mo.");
+    }
+
+    const blob = await put(
+      `xamxam/audio/track.${audioExtension(audioFile)}`,
+      audioFile,
+      {
+        access: "public",
+        contentType: audioFile.type,
+        addRandomSuffix: true,
+      }
+    );
+    audioUrl = blob.url;
+  }
+
+  if (!audioUrl) {
+    throw new Error("Ajoutez un fichier audio.");
+  }
+
   const parsed = trackSchema.parse({
     title: formData.get("title"),
     reciter: formData.get("reciter") || undefined,
-    audioUrl: formData.get("audioUrl"),
+    audioUrl,
     duration: formData.get("duration") || undefined,
     order: formData.get("order") || 0,
   });
-  await prisma.xamXamTrack.create({ data: { ...parsed, playlistId } });
+  await prisma.xamXamTrack.create({
+    data: { ...parsed, audioUrl: parsed.audioUrl || "", playlistId },
+  });
   revalidatePath(`/xamxam/admin/playlists/${playlistId}`);
   revalidatePath(`/xamxam/playlists/${playlistId}`);
 }
@@ -347,12 +402,41 @@ export async function updateTrackAudioUrl(
   formData: FormData
 ) {
   await requireXamXamAdmin();
+
+  const audioFile = formData.get("audioFile");
+  let audioUrl = String(formData.get("audioUrl") ?? "");
+
+  if (audioFile instanceof File && audioFile.size > 0) {
+    if (!allowedAudioTypes.has(audioFile.type)) {
+      throw new Error("Le fichier doit être un audio MP3, OGG ou WAV.");
+    }
+    if (audioFile.size > 10 * 1024 * 1024) {
+      throw new Error("Le fichier audio ne doit pas dépasser 10 Mo.");
+    }
+
+    const blob = await put(
+      `xamxam/audio/track.${audioExtension(audioFile)}`,
+      audioFile,
+      {
+        access: "public",
+        contentType: audioFile.type,
+        addRandomSuffix: true,
+      }
+    );
+    audioUrl = blob.url;
+  }
+
+  if (!audioUrl) {
+    throw new Error("Ajoutez un fichier audio.");
+  }
+
   const parsed = z.object({ audioUrl: trackSchema.shape.audioUrl }).parse({
-    audioUrl: formData.get("audioUrl"),
+    audioUrl,
   });
+
   await prisma.xamXamTrack.update({
     where: { id: trackId, playlistId },
-    data: { audioUrl: parsed.audioUrl },
+    data: { audioUrl: parsed.audioUrl || "" },
   });
   revalidatePath(`/xamxam/admin/playlists/${playlistId}`);
   revalidatePath(`/xamxam/playlists/${playlistId}`);

@@ -25,12 +25,12 @@ const features = [
     glyph: "ﷺ",
   },
   {
-    href: "/xamxam/playlists",
-    title: "Playlist",
-    subtitle: "Audio",
+    href: "/xamxam/favoris",
+    title: "Favoris",
+    subtitle: "Mes livres enregistrés",
     description:
-      "Des playlists de qacida et enseignements à écouter en continu, où que vous soyez.",
-    glyph: "♪",
+      "Les khassaïdes que vous avez marquées comme favoris.",
+    glyph: "❤",
   },
   {
     href: "/xamxam/videos",

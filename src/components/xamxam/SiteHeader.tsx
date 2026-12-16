@@ -14,7 +14,6 @@ const links = [
   { href: "/xamxam/prieres", label: "Prières & Qibla" },
   { href: "/xamxam/cheikh", label: "Cheikh" },
   { href: "/xamxam/agenda", label: "Agenda" },
-  { href: "/xamxam/favoris", label: "Favoris" },
   { href: "/xamxam/playlists", label: "Playlists" },
   { href: "/xamxam/videos", label: "Vidéos" },
   { href: "/xamxam/wirds", label: "Wirds" },
