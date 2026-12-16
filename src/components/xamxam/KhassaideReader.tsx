@@ -97,7 +97,6 @@ export default function KhassaideReader({
             </p>
           )}
           <p className="mt-4 text-xs leading-relaxed text-[#241d14]/50 dark:text-[#f4ecd8]/45">
-            Pour activer la lecture verset par verset, ajoutez les lignes du texte depuis l’espace administration du livre.
           </p>
         </section>
       ) : (

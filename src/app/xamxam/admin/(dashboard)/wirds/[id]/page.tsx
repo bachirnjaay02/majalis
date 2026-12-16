@@ -103,6 +103,9 @@ export default async function EditWirdPage({
             defaultValue={wird.audioUrl ?? ""}
             className={inputClass}
           />
+          <p className="mt-1 text-[11px] text-[#241d14]/45 dark:text-[#f3e9d2]/45">
+            Utilise un lien HTTPS public qui ouvre directement un fichier audio (MP3, OGG ou WAV), pas une page web ou un aperçu Drive.
+          </p>
         </div>
         <div className="flex items-center gap-3 sm:col-span-2">
           <button type="submit" className={primaryButtonClass}>

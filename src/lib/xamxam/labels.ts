@@ -29,6 +29,7 @@ export function isRtl(language: XamXamLanguage) {
 // HTML preview page, not the raw file, so <audio>/<img>/<a href=pdf> can't
 // load them directly. Rewrite to the direct-content URL format instead.
 export function normalizeDriveUrl(url: string): string {
+  // Handle Google Drive "share" links: /file/d/ID/view or /open?id=ID
   const fileMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
   const openMatch = url.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
   const id = fileMatch?.[1] ?? openMatch?.[1];
