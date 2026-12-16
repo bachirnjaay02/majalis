@@ -31,6 +31,7 @@ const prayerNames: Record<string, string> = {
   sunrise: "Lever du soleil",
 };
 const PRAYER_SCHEDULE_DAYS = 30;
+const LOCATION_KEY = "majalis-location";
 
 function getTimes(position: Position, date: Date): PrayerEntry[] {
   const coordinates = new Coordinates(position.latitude, position.longitude);
@@ -148,6 +149,40 @@ export default function PrayerQiblaPanel() {
     updateTime();
     const timer = window.setInterval(updateTime, 1000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(LOCATION_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { latitude?: unknown; longitude?: unknown };
+      if (
+        typeof parsed.latitude === "number" &&
+        typeof parsed.longitude === "number" &&
+        Number.isFinite(parsed.latitude) &&
+        Number.isFinite(parsed.longitude)
+      ) {
+        setPosition({ latitude: parsed.latitude, longitude: parsed.longitude });
+      }
+    } catch {
+      // ignore
+    }
+
+    const onLocationUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ latitude?: number; longitude?: number }>).detail;
+      if (
+        detail &&
+        typeof detail.latitude === "number" &&
+        typeof detail.longitude === "number"
+      ) {
+        setPosition({ latitude: detail.latitude, longitude: detail.longitude });
+        setLocationError("");
+      }
+    };
+    window.addEventListener("majalis:location-updated", onLocationUpdated as EventListener);
+    return () => {
+      window.removeEventListener("majalis:location-updated", onLocationUpdated as EventListener);
+    };
   }, []);
 
   useEffect(() => {
@@ -283,7 +318,17 @@ export default function PrayerQiblaPanel() {
     setLocationError("");
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
-        setPosition({ latitude: coords.latitude, longitude: coords.longitude });
+        const next = { latitude: coords.latitude, longitude: coords.longitude };
+        setPosition(next);
+        try {
+          window.localStorage.setItem(
+            LOCATION_KEY,
+            JSON.stringify({ ...next, savedAt: Date.now() })
+          );
+        } catch {
+          // ignore
+        }
+        window.dispatchEvent(new CustomEvent("majalis:location-updated", { detail: next }));
         setLocating(false);
       },
       (error) => {

@@ -5,7 +5,7 @@ import AnimatedSection from "@/components/xamxam/AnimatedSection";
 import BookCard from "@/components/xamxam/BookCard";
 import CoverCarousel from "@/components/xamxam/CoverCarousel";
 import IslamicCalendar from "@/components/xamxam/IslamicCalendar";
-import PushNotificationPrompt from "@/components/xamxam/PushNotificationPrompt";
+
 import { demoBooks } from "@/lib/xamxam/demo-data";
 import { withFallback } from "@/lib/xamxam/safe-query";
 import type { KhassaideBook } from "@/lib/xamxam/types";
@@ -126,7 +126,6 @@ export default async function XamXamHome() {
 
   return (
     <div className="pb-8">
-      <PushNotificationPrompt />
       <section className="relative mx-auto max-w-6xl px-5 pb-6 pt-10 text-center md:pt-14">
         <p
           dir="rtl"
