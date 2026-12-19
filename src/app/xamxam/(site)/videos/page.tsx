@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
-import VideoCard from "@/components/xamxam/VideoCard";
+import VideoLibrary from "@/components/xamxam/VideoLibrary";
 import AnimatedSection from "@/components/xamxam/AnimatedSection";
 
 export const metadata: Metadata = {
@@ -11,6 +11,13 @@ export default async function VideosPage() {
   const videos = await prisma.xamXamVideo.findMany({
     orderBy: { createdAt: "desc" },
   });
+  const categories = [
+    ...new Set(
+      videos
+        .map((video) => video.category?.trim())
+        .filter((category): category is string => Boolean(category))
+    ),
+  ].sort((a, b) => a.localeCompare(b, "fr"));
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-14">
@@ -32,13 +39,7 @@ export default async function VideosPage() {
           Aucune vidéo disponible pour le moment.
         </p>
       ) : (
-        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {videos.map((video, i) => (
-            <AnimatedSection key={video.id} delay={Math.min(i * 0.05, 0.3)}>
-              <VideoCard video={video} />
-            </AnimatedSection>
-          ))}
-        </div>
+        <VideoLibrary videos={videos} categories={categories} />
       )}
     </div>
   );
