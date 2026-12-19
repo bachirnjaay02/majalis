@@ -183,7 +183,7 @@ export default function CheikhPage() {
             href="/xamxam/agenda"
             className="rounded-full border border-[#8a6420]/30 px-5 py-2.5 text-sm font-medium text-[#241d14]/85 transition-colors hover:border-[#8a6420]/60 hover:text-[#8a6420] dark:border-[#e8c87a]/25 dark:text-[#f4ecd8]/80 dark:hover:border-[#e8c87a]/60 dark:hover:text-[#e8c87a]"
           >
-            Voir le évemements à venir
+            Voir les événements à venir
           </Link>
         </div>
       </AnimatedSection>
