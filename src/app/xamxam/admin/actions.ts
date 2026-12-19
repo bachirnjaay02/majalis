@@ -13,6 +13,7 @@ import {
   PushConfigurationError,
   sendPushNotification,
 } from "@/lib/xamxam/push";
+import { isNotificationDestinationPath } from "@/lib/xamxam/notification-destinations";
 import {
   XAMXAM_SESSION_COOKIE,
   XAMXAM_SESSION_MAX_AGE,
@@ -716,12 +717,7 @@ export async function deleteXamXamEvent(id: string) {
 const customNotificationSchema = z.object({
   title: z.string().trim().min(1, "Le titre est requis.").max(120),
   body: z.string().trim().min(1, "Le message est requis.").max(240),
-  url: z.enum([
-    "/xamxam",
-    "/xamxam/agenda",
-    "/xamxam/wirds",
-    "/xamxam/playlists",
-  ]),
+  url: z.string().refine(isNotificationDestinationPath, "Choisis une page valide."),
   confirmSend: z.boolean().refine((value) => value, "Confirme l’envoi avant de continuer."),
 });
 

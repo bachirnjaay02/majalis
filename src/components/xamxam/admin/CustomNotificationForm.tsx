@@ -7,6 +7,7 @@ import {
   labelClass,
   primaryButtonClass,
 } from "@/components/xamxam/admin/formStyles";
+import { notificationDestinations } from "@/lib/xamxam/notification-destinations";
 
 type ActionState = {
   status: "idle" | "success" | "warning" | "error";
@@ -63,10 +64,11 @@ export default function CustomNotificationForm() {
           defaultValue="/xamxam"
           className={inputClass}
         >
-          <option value="/xamxam">Accueil Majalis</option>
-          <option value="/xamxam/agenda">Agenda</option>
-          <option value="/xamxam/wirds">Wirds</option>
-          <option value="/xamxam/playlists">Playlists</option>
+          {notificationDestinations.map((destination) => (
+            <option key={destination.path} value={destination.path}>
+              {destination.label}
+            </option>
+          ))}
         </select>
       </div>
       <label className="flex items-start gap-2 text-sm text-[#241d14]/70 dark:text-[#f3e9d2]/70">
