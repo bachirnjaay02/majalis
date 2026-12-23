@@ -158,7 +158,7 @@ export default async function LivresPage({
               href="/xamxam/jang"
               className="inline-flex shrink-0 items-center gap-2 rounded-full bg-gradient-to-r from-[#f3dd9f] via-[#e8c87a] to-[#c9a24a] px-4 py-2 text-sm font-semibold text-[#241d14] transition-transform hover:scale-[1.02]"
             >
-              <span aria-hidden="true">✦</span>
+              {/* <span aria-hidden="true">✦</span> */}
               Jàng XamXam
             </Link>
             <Link
