@@ -14,6 +14,7 @@ import {
   sendPushNotification,
 } from "@/lib/xamxam/push";
 import { isNotificationDestinationPath } from "@/lib/xamxam/notification-destinations";
+import { parseJangKeywordsText } from "@/lib/xamxam/jang";
 import {
   XAMXAM_SESSION_COOKIE,
   XAMXAM_SESSION_MAX_AGE,
@@ -24,6 +25,7 @@ function revalidatePublic() {
   revalidatePath("/xamxam");
   revalidatePath("/xamxam/agenda");
   revalidatePath("/xamxam/livres");
+  revalidatePath("/xamxam/jang");
   revalidatePath("/xamxam/playlists");
   revalidatePath("/xamxam/videos");
   revalidatePath("/xamxam/wirds");
@@ -775,4 +777,218 @@ export async function sendCustomNotification(
     status: "success",
     message: `Notification envoyée à ${delivery.sent} appareil(s).`,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Jàng XamXam (xassidas & passages gérés entièrement par l'admin)
+// ---------------------------------------------------------------------------
+
+const jangLessonSchema = z.object({
+  title: z.string().min(1, "Le titre est requis"),
+  arabicTitle: optionalText,
+  subtitle: optionalText,
+  themes: z.array(z.string()),
+  language: z.enum(["WOLOF", "FRANCAIS", "ARABE"]),
+  description: optionalText,
+  order: z.coerce.number().int().min(0).default(0),
+});
+
+function readJangLessonForm(formData: FormData) {
+  return jangLessonSchema.parse({
+    title: formData.get("title"),
+    arabicTitle: formData.get("arabicTitle") || undefined,
+    subtitle: formData.get("subtitle") || undefined,
+    themes: parseTags(formData.get("themes")),
+    language: formData.get("language") || "ARABE",
+    description: formData.get("description") || undefined,
+    order: formData.get("order") || 0,
+  });
+}
+
+async function resolveOptionalAudioUrl(
+  formData: FormData
+): Promise<string | null> {
+  if (formData.get("clearAudio") === "on") {
+    return null;
+  }
+
+  const audioFile = formData.get("audioFile");
+  let audioUrl = String(formData.get("audioUrl") ?? "").trim();
+
+  if (audioFile instanceof File && audioFile.size > 0) {
+    if (!allowedAudioTypes.has(audioFile.type)) {
+      throw new Error("Le fichier doit être un audio MP3, OGG, WAV ou M4A.");
+    }
+    if (audioFile.size > 10 * 1024 * 1024) {
+      throw new Error("Le fichier audio ne doit pas dépasser 10 Mo.");
+    }
+
+    const blob = await put(
+      `xamxam/jang/passage.${audioExtension(audioFile)}`,
+      audioFile,
+      {
+        access: "public",
+        contentType: audioFile.type,
+        addRandomSuffix: true,
+      }
+    );
+    audioUrl = blob.url;
+  }
+
+  if (!audioUrl) return null;
+
+  const validated = z
+    .string()
+    .url("Lien audio invalide")
+    .refine(
+      (value) => new URL(value).protocol === "https:",
+      "Le lien audio doit être en HTTPS."
+    )
+    .transform(normalizeDriveUrl)
+    .parse(audioUrl);
+
+  return validated;
+}
+
+function readJangPassageForm(formData: FormData) {
+  const arabic = z
+    .string()
+    .trim()
+    .min(1, "Le texte arabe du passage est requis")
+    .parse(String(formData.get("arabic") ?? ""));
+  const order = z.coerce.number().int().min(1).default(1).parse(formData.get("order") || 1);
+  const transliteration = String(formData.get("transliteration") ?? "").trim();
+  const translation = String(formData.get("translation") ?? "").trim();
+  const explanation = String(formData.get("explanation") ?? "").trim() || null;
+  const keywords = parseJangKeywordsText(String(formData.get("keywords") ?? ""));
+  const quizQuestion = String(formData.get("quizQuestion") ?? "").trim() || null;
+  const quizOptions = String(formData.get("quizOptions") ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const rawAnswer = String(formData.get("quizAnswerNumber") ?? "").trim();
+  let quizAnswerIndex: number | null = null;
+  if (rawAnswer && quizOptions.length > 0) {
+    const parsedNum = Number.parseInt(rawAnswer, 10);
+    if (
+      !Number.isFinite(parsedNum) ||
+      parsedNum < 1 ||
+      parsedNum > quizOptions.length
+    ) {
+      throw new Error(
+        `Le numéro de la bonne réponse doit être compris entre 1 et ${quizOptions.length}.`
+      );
+    }
+    quizAnswerIndex = parsedNum - 1;
+  }
+
+  return {
+    order,
+    arabic,
+    transliteration,
+    translation,
+    explanation,
+    keywords,
+    quizQuestion,
+    quizOptions,
+    quizAnswerIndex,
+  };
+}
+
+export async function createJangLesson(formData: FormData) {
+  await requireXamXamAdmin();
+  const parsed = readJangLessonForm(formData);
+  const lesson = await prisma.xamXamJangLesson.create({
+    data: {
+      ...parsed,
+      arabicTitle: parsed.arabicTitle || null,
+      subtitle: parsed.subtitle || null,
+      description: parsed.description || null,
+      published: formData.get("published") === "on",
+    },
+  });
+  revalidatePath("/xamxam/admin/jang");
+  revalidatePath("/xamxam/admin");
+  revalidatePublic();
+  redirect(`/xamxam/admin/jang/${lesson.id}`);
+}
+
+export async function updateJangLesson(id: string, formData: FormData) {
+  await requireXamXamAdmin();
+  const parsed = readJangLessonForm(formData);
+  await prisma.xamXamJangLesson.update({
+    where: { id },
+    data: {
+      ...parsed,
+      arabicTitle: parsed.arabicTitle || null,
+      subtitle: parsed.subtitle || null,
+      description: parsed.description || null,
+      published: formData.get("published") === "on",
+    },
+  });
+  revalidatePath(`/xamxam/admin/jang/${id}`);
+  revalidatePath("/xamxam/admin/jang");
+  revalidatePath(`/xamxam/jang/${id}`);
+  revalidatePublic();
+}
+
+export async function deleteJangLesson(id: string) {
+  await requireXamXamAdmin();
+  await prisma.xamXamJangLesson.delete({ where: { id } });
+  revalidatePath("/xamxam/admin/jang");
+  revalidatePath("/xamxam/admin");
+  revalidatePublic();
+  redirect("/xamxam/admin/jang");
+}
+
+export async function addJangPassage(lessonId: string, formData: FormData) {
+  await requireXamXamAdmin();
+  const data = readJangPassageForm(formData);
+  const audioUrl = await resolveOptionalAudioUrl(formData);
+
+  await prisma.xamXamJangPassage.create({
+    data: {
+      lessonId,
+      ...data,
+      audioUrl,
+    },
+  });
+  revalidatePath(`/xamxam/admin/jang/${lessonId}`);
+  revalidatePath("/xamxam/admin/jang");
+  revalidatePath(`/xamxam/jang/${lessonId}`);
+  revalidatePublic();
+}
+
+export async function updateJangPassage(
+  lessonId: string,
+  passageId: string,
+  formData: FormData
+) {
+  await requireXamXamAdmin();
+  const data = readJangPassageForm(formData);
+  const audioUrl = await resolveOptionalAudioUrl(formData);
+
+  await prisma.xamXamJangPassage.update({
+    where: { id: passageId, lessonId },
+    data: {
+      ...data,
+      audioUrl,
+    },
+  });
+  revalidatePath(`/xamxam/admin/jang/${lessonId}`);
+  revalidatePath("/xamxam/admin/jang");
+  revalidatePath(`/xamxam/jang/${lessonId}`);
+  revalidatePublic();
+}
+
+export async function deleteJangPassage(lessonId: string, passageId: string) {
+  await requireXamXamAdmin();
+  await prisma.xamXamJangPassage.delete({
+    where: { id: passageId, lessonId },
+  });
+  revalidatePath(`/xamxam/admin/jang/${lessonId}`);
+  revalidatePath("/xamxam/admin/jang");
+  revalidatePath(`/xamxam/jang/${lessonId}`);
+  revalidatePublic();
 }

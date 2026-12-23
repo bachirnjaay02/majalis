@@ -171,3 +171,41 @@ model XamXamPrayerSchedule {
   @@unique([reminderId, prayerKey, scheduledAt])
   @@index([scheduledAt, sentAt])
 }
+
+model XamXamJangLesson {
+  id          String              @id @default(cuid())
+  title       String
+  arabicTitle String?
+  subtitle    String?
+  themes      String[]            @default([])
+  language    XamXamLanguage      @default(ARABE)
+  description String?
+  order       Int                 @default(0)
+  published   Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  passages    XamXamJangPassage[]
+
+  @@index([published, order])
+}
+
+model XamXamJangPassage {
+  id              String           @id @default(cuid())
+  lessonId        String
+  order           Int              @default(1)
+  arabic          String
+  transliteration String           @default("")
+  translation     String           @default("")
+  explanation     String?
+  keywords        Json             @default("[]")
+  audioUrl        String?
+  quizQuestion    String?
+  quizOptions     String[]         @default([])
+  quizAnswerIndex Int?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  lesson XamXamJangLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId, order])
+}

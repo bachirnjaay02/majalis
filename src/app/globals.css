@@ -78,3 +78,29 @@
   color: #241d14;
   box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.7);
 }
+
+@keyframes mj-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.mj-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: mj-marquee 28s linear infinite;
+}
+
+.mj-marquee:hover .mj-marquee-track,
+.mj-marquee:focus-within .mj-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mj-marquee-track {
+    animation: none;
+  }
+}

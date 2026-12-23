@@ -8,6 +8,7 @@ const links = [
   { href: "/xamxam/admin/events", label: "Agenda" },
   { href: "/xamxam/admin/notifications", label: "Notifications" },
   { href: "/xamxam/admin/books", label: "Livres" },
+  { href: "/xamxam/admin/jang", label: "Jàng XamXam" },
   { href: "/xamxam/admin/playlists", label: "Playlists" },
   { href: "/xamxam/admin/videos", label: "Vidéos" },
   { href: "/xamxam/admin/wirds", label: "Wirds" },

@@ -5,6 +5,7 @@ import AnimatedSection from "@/components/xamxam/AnimatedSection";
 import BookCard from "@/components/xamxam/BookCard";
 import CoverCarousel from "@/components/xamxam/CoverCarousel";
 import IslamicCalendar from "@/components/xamxam/IslamicCalendar";
+import SupportBanner from "@/components/xamxam/SupportBanner";
 
 import { demoBooks } from "@/lib/xamxam/demo-data";
 import { withFallback } from "@/lib/xamxam/safe-query";
@@ -192,6 +193,10 @@ export default async function XamXamHome() {
 
       <section className="mx-auto max-w-6xl px-5 py-10">
         <IslamicCalendar adminEvents={adminEvents} />
+      </section>
+
+      <section className="mx-auto max-w-6xl px-5 pb-10">
+        <SupportBanner />
       </section>
 
       <section className="mx-auto max-w-6xl px-5 pb-12">

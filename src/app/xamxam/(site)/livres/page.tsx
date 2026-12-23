@@ -153,13 +153,22 @@ export default async function LivresPage({
               khassaïde, ses métadonnées et ses fichiers.
             </p>
           </div>
-          <Link
-            href="/xamxam/favoris"
-            className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-[#8a6420]/25 bg-[#8a6420]/[0.06] px-4 py-2 text-sm font-medium text-[#8a6420] transition-colors hover:bg-[#8a6420]/[0.12] dark:border-[#e8c87a]/25 dark:bg-[#e8c87a]/[0.06] dark:text-[#e8c87a] dark:hover:bg-[#e8c87a]/[0.12]"
-          >
-            <span aria-hidden="true">♡</span>
-            Mes favoris
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5 self-start">
+            <Link
+              href="/xamxam/jang"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-gradient-to-r from-[#f3dd9f] via-[#e8c87a] to-[#c9a24a] px-4 py-2 text-sm font-semibold text-[#241d14] transition-transform hover:scale-[1.02]"
+            >
+              <span aria-hidden="true">✦</span>
+              Jàng XamXam
+            </Link>
+            <Link
+              href="/xamxam/favoris"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#8a6420]/25 bg-[#8a6420]/[0.06] px-4 py-2 text-sm font-medium text-[#8a6420] transition-colors hover:bg-[#8a6420]/[0.12] dark:border-[#e8c87a]/25 dark:bg-[#e8c87a]/[0.06] dark:text-[#e8c87a] dark:hover:bg-[#e8c87a]/[0.12]"
+            >
+              <span aria-hidden="true">♡</span>
+              Mes favoris
+            </Link>
+          </div>
         </div>
       </AnimatedSection>
 
